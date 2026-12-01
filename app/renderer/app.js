@@ -431,8 +431,9 @@ function bindEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (locked) return;
-    const cv = $('#coverViewer');
-    if (cv && !cv.classList.contains('hidden')) {
+    const cvEl = $('#coverViewer');
+    if (cvEl && !cvEl.classList.contains('hidden')) {
+      if (e.key === '0') { e.preventDefault(); cvReset(); return; }
       if (e.key === 'Escape') { e.preventDefault(); closeCoverViewer(); }
       else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeCoverViewer(); }
       return;
@@ -1984,7 +1985,8 @@ function bindCoverViewer() {
   viewer.addEventListener('click', (e) => {
     if (!cv.open) return;
     if (cv.moved) { cv.moved = false; return; }
-    if (e.target.closest('#cvClose') || e.target.closest('#cvBar')) return;
+    if (e.target.closest('#cvClose')) return;
+    if (e.target.closest('#cvBar')) { cvReset(); return; }
 
     // 放大状态下点图片不关闭，避免看细节时误触
     const onImg = e.target.closest('#cvImg');
@@ -2821,6 +2823,8 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
+
 
 
 

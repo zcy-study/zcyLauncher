@@ -2487,26 +2487,29 @@ body.privacy .hero-cover:hover img { filter: none; }
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 8px 6px 14px;
+  padding: 7px 9px 7px 15px;
   border-radius: 10px;
-  background: rgba(12, 12, 16, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  /* 不用 backdrop-filter：它会给胶囊建立独立合成层，
+     个别显卡/缩放下会让子元素的点击命中位置和视觉位置对不上 */
+  background: rgba(16, 16, 21, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 18px 38px -22px rgba(0, 0, 0, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  animation: cvIn 0.14s ease;
+  pointer-events: auto;
 }
 
 .cv-zoom {
   font-size: 12px;
+  pointer-events: none;
   letter-spacing: 0.4px;
   color: #F2CE8C;
   font-variant-numeric: tabular-nums;
 }
 
 .cv-reset {
-  height: 24px;
-  padding: 0 10px;
+  min-width: 54px;
+  height: 26px;
+  padding: 0 12px;
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.07);
