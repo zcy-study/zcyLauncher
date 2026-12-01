@@ -1783,6 +1783,87 @@ function bindHeatTooltip() {
 
 /* ---------------- 封面放大预览 ---------------- */
 
+const cv = {
+  open: false,
+  s: 1,
+  x: 0,
+  y: 0,
+  base: null, // 未变换时的位置与尺寸（相对 viewer）
+  box: null,  // viewer 的可用区域（去掉 padding）
+  pan: null,
+  moved: false
+};
+
+function cvApply() {
+  const img = $('#cvImg');
+  const bar = $('#cvBar');
+  const zoom = $('#cvZoom');
+  if (!img) return;
+
+  img.style.transformOrigin = '0 0';
+  img.style.transform = `translate(${cv.x}px, ${cv.y}px) scale(${cv.s})`;
+  img.classList.toggle('is-zoomed', cv.s > 1.005);
+
+  const pct = Math.round(cv.s * 100);
+  if (bar) bar.classList.toggle('hidden', Math.abs(cv.s - 1) < 0.005);
+  if (zoom) zoom.textContent = pct + '%';
+}
+
+/** 记录未变换时的基准位置和可用区域，缩放/拖拽的边界都依赖它 */
+function cvMeasure() {
+  const img = $('#cvImg');
+  const viewer = $('#coverViewer');
+  if (!img || !viewer) return;
+
+  const prev = img.style.transform;
+  img.style.transform = 'none';
+
+  const vr = viewer.getBoundingClientRect();
+  const r = img.getBoundingClientRect();
+  const cs = getComputedStyle(viewer);
+  const padL = parseFloat(cs.paddingLeft) || 0;
+  const padT = parseFloat(cs.paddingTop) || 0;
+  const padR = parseFloat(cs.paddingRight) || 0;
+  const padB = parseFloat(cs.paddingBottom) || 0;
+
+  cv.base = { left: r.left - vr.left, top: r.top - vr.top, w: r.width, h: r.height };
+  cv.box = { l: padL, t: padT, w: vr.width - padL - padR, h: vr.height - padT - padB };
+
+  img.style.transform = prev;
+}
+
+/** 边界：比容器小就居中；比容器大就不许拖出空白 */
+function cvClamp() {
+  if (!cv.base || !cv.box) return;
+  const w = cv.base.w * cv.s;
+  const h = cv.base.h * cv.s;
+  const b = cv.base;
+  const box = cv.box;
+
+  if (w <= box.w) {
+    cv.x = box.l + (box.w - w) / 2 - b.left;
+  } else {
+    const min = box.l + box.w - w - b.left;
+    const max = box.l - b.left;
+    cv.x = Math.min(max, Math.max(min, cv.x));
+  }
+
+  if (h <= box.h) {
+    cv.y = box.t + (box.h - h) / 2 - b.top;
+  } else {
+    const min = box.t + box.h - h - b.top;
+    const max = box.t - b.top;
+    cv.y = Math.min(max, Math.max(min, cv.y));
+  }
+}
+
+function cvReset() {
+  cv.s = 1;
+  cv.x = 0;
+  cv.y = 0;
+  cvApply();
+}
+
 function openCoverViewer(g) {
   if (!g || !g.coverUrl) return;
   const box = $('#coverViewer');
@@ -1790,26 +1871,47 @@ function openCoverViewer(g) {
   const cap = $('#cvCap');
   if (!box || !img) return;
 
+  cv.open = true;
+  cv.s = 1;
+  cv.x = 0;
+  cv.y = 0;
+  cv.moved = false;
+  cv.pan = null;
+  img.style.transform = 'none';
+
   img.src = g.coverUrl;
   img.alt = g.name;
   cap.textContent = g.name;
   box.classList.remove('hidden');
+  $('#cvBar').classList.add('hidden');
 
-  // 加载完成后补上原始分辨率，直观说明「这是原图」
-  const paintSize = () => {
+  const finish = () => {
+    cvMeasure();
+    cvApply();
     if (!img.naturalWidth) return;
     cap.textContent = `${g.name} · ${img.naturalWidth} × ${img.naturalHeight}`;
   };
-  if (img.complete) paintSize();
-  else img.onload = paintSize;
-
+  if (img.complete && img.naturalWidth) finish();
+  else img.onload = finish;
 }
 
 function closeCoverViewer() {
   const box = $('#coverViewer');
   if (!box || box.classList.contains('hidden')) return;
+
+  cv.open = false;
+  cv.s = 1;
+  cv.x = 0;
+  cv.y = 0;
+  cv.pan = null;
+  cv.moved = false;
+
   box.classList.add('hidden');
-  $('#cvImg').removeAttribute('src');
+  const img = $('#cvImg');
+  img.style.transform = 'none';
+  img.removeAttribute('src');
+  img.classList.remove('is-zoomed', 'is-panning');
+  $('#cvBar').classList.add('hidden');
 }
 
 function bindCoverViewer() {
@@ -1817,10 +1919,82 @@ function bindCoverViewer() {
   if (!box || box.dataset.bind === '1') return;
   box.dataset.bind = '1';
 
-  // 点背景或图片本身都能关；点关闭按钮也关
-  box.addEventListener('click', (e) => {
-    if (e.target.closest('#cvClose')) { closeCoverViewer(); return; }
+  const viewer = box;
+  const img = $('#cvImg');
+
+  // 滚轮缩放：以鼠标位置为中心
+  viewer.addEventListener('wheel', (e) => {
+    if (!cv.open) return;
+    e.preventDefault();
+    if (!cv.base) cvMeasure();
+
+    const vr = viewer.getBoundingClientRect();
+    const cx = e.clientX - vr.left;
+    const cy = e.clientY - vr.top;
+
+    const k = Math.exp(-e.deltaY * 0.0012);
+    const next = Math.min(8, Math.max(0.5, cv.s * k));
+    const rk = next / cv.s;
+    if (rk === 1) return;
+
+    const ux = cx - cv.base.left;
+    const uy = cy - cv.base.top;
+    cv.x = cv.x * rk + ux * (1 - rk);
+    cv.y = cv.y * rk + uy * (1 - rk);
+    cv.s = next;
+
+    cvClamp();
+    cvApply();
+  }, { passive: false });
+
+  // 拖拽平移
+  viewer.addEventListener('mousedown', (e) => {
+    if (!cv.open || e.button !== 0 || !e.target.closest('#cvImg')) return;
+    e.preventDefault();
+    cv.pan = { sx: e.clientX, sy: e.clientY, tx: cv.x, ty: cv.y };
+    cv.moved = false;
+    img.classList.add('is-panning');
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!cv.pan) return;
+    const dx = e.clientX - cv.pan.sx;
+    const dy = e.clientY - cv.pan.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 3) cv.moved = true;
+    cv.x = cv.pan.tx + dx;
+    cv.y = cv.pan.ty + dy;
+    cvClamp();
+    cvApply();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!cv.pan) return;
+    cv.pan = null;
+    img.classList.remove('is-panning');
+  });
+
+  // 窗口尺寸变化：重新量基准并收敛到合法范围
+  window.addEventListener('resize', () => {
+    if (!cv.open) return;
+    cvMeasure();
+    cvClamp();
+    cvApply();
+  });
+
+  viewer.addEventListener('click', (e) => {
+    if (!cv.open) return;
+    if (cv.moved) { cv.moved = false; return; }
+    if (e.target.closest('#cvClose') || e.target.closest('#cvBar')) return;
+
+    // 放大状态下点图片不关闭，避免看细节时误触
+    const onImg = e.target.closest('#cvImg');
+    if (onImg && cv.s > 1.005) return;
     closeCoverViewer();
+  });
+
+  $('#cvReset').addEventListener('click', (e) => {
+    e.stopPropagation();
+    cvReset();
   });
 }
 
@@ -2640,6 +2814,8 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
+
 
 
 

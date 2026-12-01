@@ -316,9 +316,13 @@
 </div>
 
 <div class="cover-viewer hidden" id="coverViewer">
+  <div class="cv-bar hidden" id="cvBar">
+    <span class="cv-zoom" id="cvZoom">100%</span>
+    <button class="cv-reset" id="cvReset">还原</button>
+  </div>
   <button class="cv-close" id="cvClose" title="关闭（Esc）">✕</button>
   <figure class="cv-figure">
-    <img id="cvImg" alt="" />
+    <img id="cvImg" alt="" draggable="false" />
     <figcaption class="cv-cap" id="cvCap"></figcaption>
   </figure>
 </div>
