@@ -1858,6 +1858,22 @@ function cvClamp() {
   }
 }
 
+function cvToggleZoom(clientX, clientY) {
+  if (cv.s > 1.005) { cvReset(); return; }
+  const viewer = $('#coverViewer');
+  if (!viewer || !cv.base) return;
+  const vr = viewer.getBoundingClientRect();
+  const next = 2;
+  const rk = next / cv.s;
+  const ux = clientX - vr.left - cv.base.left;
+  const uy = clientY - vr.top - cv.base.top;
+  cv.x = cv.x * rk + ux * (1 - rk);
+  cv.y = cv.y * rk + uy * (1 - rk);
+  cv.s = next;
+  cvClamp();
+  cvApply();
+}
+
 function cvReset() {
   cv.s = 1;
   cv.x = 0;
@@ -1988,10 +2004,15 @@ function bindCoverViewer() {
     if (e.target.closest('#cvClose')) return;
     if (e.target.closest('#cvBar')) { cvReset(); return; }
 
-    // 放大状态下点图片不关闭，避免看细节时误触
-    const onImg = e.target.closest('#cvImg');
-    if (onImg && cv.s > 1.005) return;
+    // 点图片本身一律不关闭，只有空白处才返回
+    if (e.target.closest('#cvImg')) return;
     closeCoverViewer();
+  });
+
+  viewer.addEventListener('dblclick', (e) => {
+    if (!cv.open || !e.target.closest('#cvImg')) return;
+    e.preventDefault();
+    cvToggleZoom(e.clientX, e.clientY);
   });
 
   $('#cvReset').addEventListener('click', (e) => {
@@ -2823,6 +2844,7 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
 
 
 
