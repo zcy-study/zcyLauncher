@@ -754,6 +754,13 @@ handle('app:open-data', () => {
   shell.openPath(store.dataDir);
   return { ok: true };
 });
+handle('app:open-external', (url) => {
+  const target = String(url || '');
+  if (!/^https?:\/\//i.test(target)) return { ok: false, error: '只支持 http(s) 链接' };
+  shell.openExternal(target);
+  return { ok: true };
+});
+
 
 handle('settings:update', (patch) => {
   const settings = store.updateSettings(patch);

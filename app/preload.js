@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('api', {
   deleteSession: (id) => ipcRenderer.invoke('session:delete', id),
   openFolder: (id) => ipcRenderer.invoke('game:open-folder', id),
   openData: () => ipcRenderer.invoke('app:open-data'),
+  openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
   saveSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
   pickClock: () => ipcRenderer.invoke('clock:pick'),
   shotFile: (payload) => ipcRenderer.invoke('shot:file', payload),

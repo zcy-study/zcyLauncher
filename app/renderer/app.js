@@ -289,7 +289,14 @@ function bindEvents() {
 
   // 游玩热力：时间范围 / 年份 / 显示模式
   if ($('#heatMode')) {
-    bindClearedDnD();
+    const ghBtn = $('#navGithub');
+  if (ghBtn) {
+    ghBtn.addEventListener('click', () => {
+      window.api.openExternal('https://github.com/zcy-study/zcyLauncher');
+    });
+  }
+
+  bindClearedDnD();
   bindCoverViewer();
   bindClearedTip();
 
@@ -2844,6 +2851,7 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
 
 
 

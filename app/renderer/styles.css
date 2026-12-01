@@ -2539,3 +2539,31 @@ body.privacy .hero-cover:hover img { filter: none; }
   border-color: rgba(242, 206, 140, 0.28);
   color: #F2CE8C;
 }
+
+/* ---------------- 侧边栏：GitHub 入口 ---------------- */
+
+.nav-divider {
+  width: 26px;
+  height: 1px;
+  margin: 6px 0 2px;
+  background: var(--line);
+  flex: 0 0 auto;
+}
+
+.nav-github {
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;
+}
+.nav-github span {
+  font-size: 9.5px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+.nav-github svg { opacity: 0.92; }
+.nav-github:hover svg { opacity: 1; }
+
+.nav-item:focus-visible {
+  outline: 2px solid rgba(242, 206, 140, 0.55);
+  outline-offset: 2px;
+}
