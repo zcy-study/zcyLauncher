@@ -290,6 +290,7 @@ function bindEvents() {
   // 游玩热力：时间范围 / 年份 / 显示模式
   if ($('#heatMode')) {
     bindClearedDnD();
+  bindCoverViewer();
   bindClearedTip();
 
   $('#heatMode').addEventListener('click', (e) => {
@@ -430,6 +431,12 @@ function bindEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (locked) return;
+    const cv = $('#coverViewer');
+    if (cv && !cv.classList.contains('hidden')) {
+      if (e.key === 'Escape') { e.preventDefault(); closeCoverViewer(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeCoverViewer(); }
+      return;
+    }
     if (!$('#lightbox').classList.contains('hidden') && el.modalRoot.classList.contains('hidden')) {
       if (cropState) {
         if (e.key === 'Escape') { e.preventDefault(); exitCropMode(); return; }
@@ -1213,7 +1220,7 @@ function renderDetail() {
 
     <div class="detail-inner">
       <div class="hero">
-        <div class="hero-cover">${coverBlock(g, '')}</div>
+        <div class="hero-cover ${g.coverUrl ? 'can-zoom' : ''}">${coverBlock(g, '')}</div>
         <div class="hero-info">
           <h1>${esc(g.name)}</h1>
           <div class="hero-sub">${esc(g.originalName && g.originalName !== g.name ? g.originalName : '')}</div>
@@ -1300,6 +1307,11 @@ function trackModeLabel(mode) {
 }
 
 async function onDetailClick(e) {
+  if (e.target.closest('.hero-cover.can-zoom')) {
+    const g = state.games.find((x) => x.id === openGameId);
+    if (g && g.coverUrl) { openCoverViewer(g); return; }
+  }
+
   const stBtn = e.target.closest('[data-status]');
   if (stBtn && openGameId) {
     await window.api.updateGame(openGameId, { status: stBtn.dataset.status });
@@ -1767,6 +1779,49 @@ function bindHeatTooltip() {
   });
 
   grid.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+}
+
+/* ---------------- 封面放大预览 ---------------- */
+
+function openCoverViewer(g) {
+  if (!g || !g.coverUrl) return;
+  const box = $('#coverViewer');
+  const img = $('#cvImg');
+  const cap = $('#cvCap');
+  if (!box || !img) return;
+
+  img.src = g.coverUrl;
+  img.alt = g.name;
+  cap.textContent = g.name;
+  box.classList.remove('hidden');
+
+  // 加载完成后补上原始分辨率，直观说明「这是原图」
+  const paintSize = () => {
+    if (!img.naturalWidth) return;
+    cap.textContent = `${g.name} · ${img.naturalWidth} × ${img.naturalHeight}`;
+  };
+  if (img.complete) paintSize();
+  else img.onload = paintSize;
+
+}
+
+function closeCoverViewer() {
+  const box = $('#coverViewer');
+  if (!box || box.classList.contains('hidden')) return;
+  box.classList.add('hidden');
+  $('#cvImg').removeAttribute('src');
+}
+
+function bindCoverViewer() {
+  const box = $('#coverViewer');
+  if (!box || box.dataset.bind === '1') return;
+  box.dataset.bind = '1';
+
+  // 点背景或图片本身都能关；点关闭按钮也关
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('#cvClose')) { closeCoverViewer(); return; }
+    closeCoverViewer();
+  });
 }
 
 /* ---------------- 通关档案 ---------------- */
@@ -2585,6 +2640,8 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
+
 
 
 
