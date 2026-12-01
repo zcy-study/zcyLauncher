@@ -2383,6 +2383,8 @@ body.privacy .hero-cover:hover img { filter: none; }
   animation: cvIn 0.18s ease;
   cursor: default;
   user-select: none;
+  /* 覆盖层里不要触发窗口拖动，否则顶栏的 drag 区域会吞掉点击 */
+  -webkit-app-region: no-drag;
 }
 
 @keyframes cvIn { from { opacity: 0; } to { opacity: 1; } }
@@ -2432,6 +2434,7 @@ body.privacy .hero-cover:hover img { filter: none; }
   top: 16px;
   right: 18px;
   z-index: 6;
+  -webkit-app-region: no-drag;
   width: 36px;
   height: 36px;
   border-radius: 10px;
@@ -2486,6 +2489,7 @@ body.privacy .hero-cover:hover img { filter: none; }
   width: max-content;
   margin: 0 auto;
   z-index: 6;
+  -webkit-app-region: no-drag;
   display: flex;
   align-items: center;
   gap: 10px;
