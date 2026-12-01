@@ -383,7 +383,7 @@ body:not(.layout-hero) .ico-grid { display: none; }
 }
 
 .sidebar-foot {
-  margin-top: auto;
+  margin-top: 0;
   text-align: center;
   color: var(--text-3);
 }
@@ -2542,11 +2542,14 @@ body.privacy .hero-cover:hover img { filter: none; }
 
 /* ---------------- 侧边栏：GitHub 入口 ---------------- */
 
-.nav-divider {
-  width: 26px;
-  height: 1px;
-  margin: 6px 0 2px;
-  background: var(--line);
+/* 底部区域：GitHub 入口 + 累计时长，一起贴在侧边栏底部 */
+.sidebar-bottom {
+  margin-top: auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   flex: 0 0 auto;
 }
 
