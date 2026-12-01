@@ -272,7 +272,9 @@ async function init() {
 
 function bindEvents() {
   bindLock();
-  $$('.nav-item').forEach((btn) => btn.addEventListener('click', () => {
+  // 只绑定带 data-view 的导航项，避免侧边栏里的其它按钮（如 GitHub 入口）被当成切页
+  $$('.nav-item[data-view]').forEach((btn) => btn.addEventListener('click', () => {
+    if (!btn.dataset.view) return;
     if (btn.dataset.view === 'shots') shotsGameId = null;
     switchView(btn.dataset.view);
   }));
@@ -522,6 +524,7 @@ function renderSidebar() {
 }
 
 function switchView(next) {
+  if (!next) return;
   if (openGameId) closeDetail();
   view = next;
   $$('.nav-item').forEach((b) => b.classList.toggle('is-active', b.dataset.view === next));
@@ -2851,6 +2854,8 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
+
 
 
 
