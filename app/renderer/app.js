@@ -1994,7 +1994,14 @@ function bindCoverViewer() {
 
   $('#cvReset').addEventListener('click', (e) => {
     e.stopPropagation();
+    e.preventDefault();
     cvReset();
+  });
+
+  $('#cvClose').addEventListener('click', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    closeCoverViewer();
   });
 }
 
@@ -2814,6 +2821,7 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
 
 
 

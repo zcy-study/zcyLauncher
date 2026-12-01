@@ -2431,7 +2431,7 @@ body.privacy .hero-cover:hover img { filter: none; }
   position: absolute;
   top: 16px;
   right: 18px;
-  z-index: 2;
+  z-index: 6;
   width: 36px;
   height: 36px;
   border-radius: 10px;
@@ -2483,7 +2483,7 @@ body.privacy .hero-cover:hover img { filter: none; }
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 3;
+  z-index: 6;
   display: flex;
   align-items: center;
   gap: 10px;
