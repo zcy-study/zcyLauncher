@@ -2481,8 +2481,10 @@ body.privacy .hero-cover:hover img { filter: none; }
 .cv-bar {
   position: absolute;
   top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin: 0 auto;
   z-index: 6;
   display: flex;
   align-items: center;
@@ -2496,6 +2498,16 @@ body.privacy .hero-cover:hover img { filter: none; }
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 18px 38px -22px rgba(0, 0, 0, 0.95);
   pointer-events: auto;
+}
+
+.cv-bar:hover {
+  background: rgba(24, 24, 30, 0.99);
+  border-color: rgba(242, 206, 140, 0.3);
+}
+.cv-bar:hover .cv-reset {
+  background: rgba(242, 206, 140, 0.16);
+  border-color: rgba(242, 206, 140, 0.3);
+  color: #F2CE8C;
 }
 
 .cv-zoom {
