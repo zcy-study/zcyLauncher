@@ -2851,6 +2851,7 @@ function toast(message, type) {
 /* ---------------- 截图辅助 ---------------- */
 
 window.__shotView = (v) => {
+
   if (v === 'add') { openAddModal(); return; }
   if (v === 'measure') {
     const n = document.querySelector('.brand-name');
