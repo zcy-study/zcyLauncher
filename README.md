@@ -12,6 +12,13 @@ Electron + 原生 JavaScript（主进程 / 渲染进程都是 CommonJS，无框�
 - 版本改动摘要 → [CHANGELOG.md](CHANGELOG.md)
 - 按时间线的开发过程、技术决策与踩坑 → [开发记录.md](开发记录.md)
 
+## 怎么用
+
+- **人看**：[使用说明.txt](使用说明.txt) —— 添加游戏、选封面、计时规则、截图、通关分级、常见问题
+- **AI 助手看**：[AGENTS.md](AGENTS.md) —— 数据结构、封面规范、批量导入流程与校验清单。
+  把这个仓库丢给 Claude Code / Cursor / WorkBuddy 之类的工具，让它读这份文件就能帮你导游戏、
+  换封面、检查数据有没有写坏
+
 ## 目录结构
 
 ```
@@ -21,6 +28,8 @@ app/
   renderer/   界面：原生 JS + CSS + HTML，无构建
 assets/       应用图标（ico / png）
 使用说明.txt   面向使用者的功能说明
+AGENTS.md     面向 AI 助手的操作指南（导入游戏 / 封面 / 数据校验）
+CLAUDE.md     指向 AGENTS.md 的入口
 ```
 
 ## 功能
