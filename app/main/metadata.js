@@ -2,8 +2,15 @@
 
 const fs = require('fs');
 const path = require('path');
+const { net } = require('electron');
 
 const UA = 'zcyGalLauncher/1.0 (local app)';
+
+/** 走 Chromium 网络栈：跟随系统代理、用系统证书库（挂加速器时 Node 自带 fetch 会握手失败） */
+function httpFetch(url, opts) {
+  if (net && typeof net.fetch === 'function') return net.fetch(url, opts);
+  return fetch(url, opts);
+}
 
 function timeout(ms) {
   return AbortSignal.timeout(ms);
@@ -30,7 +37,7 @@ async function searchVndb(query) {
     results: 8,
     sort: 'searchrank'
   };
-  const res = await withRetry(() => fetch('https://api.vndb.org/kana/vn', {
+  const res = await withRetry(() => httpFetch('https://api.vndb.org/kana/vn', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
     body: JSON.stringify(body),
@@ -71,7 +78,7 @@ function extFromType(type, url) {
 /** 下载封面并返回相对于 covers 目录的文件名 */
 async function downloadCover(store, gameId, url) {
   if (!url) throw new Error('没有可下载的封面地址');
-  const res = await withRetry(() => fetch(url, {
+  const res = await withRetry(() => httpFetch(url, {
     headers: { 'User-Agent': UA, Referer: 'https://vndb.org/' },
     signal: timeout(60000)
   }), 2);

@@ -4,6 +4,12 @@
 
 ## [未发布]
 
+### 修复
+
+- 挂着加速器时检查更新反而提示"无法连接至 GitHub"：之前用 Node 自带的 `fetch`，
+  它不跟随系统代理、也不认 Windows 证书库，加速器做了 TLS 中转就会握手失败（`UNABLE_TO_VERIFY_LEAF_SIGNATURE`）。
+  改用 Electron 的 `net.fetch`（Chromium 网络栈），和浏览器行为一致；封面搜索的 VNDB 请求同步修正
+
 ### 新增
 
 - 侧边栏品牌下方新增版本号（如 `v1.7.0`），随 `package.json` 自动更新

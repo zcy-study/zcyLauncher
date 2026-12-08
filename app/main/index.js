@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, desktopCapturer, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, desktopCapturer, screen, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn, execFile } = require('child_process');
@@ -776,10 +776,17 @@ function compareVersion(a, b) {
   return 0;
 }
 
+/** 走 Chromium 的网络栈：会跟随系统代理、使用系统证书库，
+ *  这样挂了加速器（可能做 TLS 中间人）时也能像浏览器一样正常访问 */
+function githubFetch(url, headers, signal) {
+  if (net && typeof net.fetch === 'function') return net.fetch(url, { headers, signal });
+  return fetch(url, { headers, signal });
+}
+
 async function checkUpdate() {
   const current = app.getVersion();
   const headers = { 'User-Agent': 'zcyGalLauncher', Accept: 'application/vnd.github+json' };
-  const signal = AbortSignal.timeout(7000);
+  const signal = AbortSignal.timeout(9000);
   let latest = '';
   let url = `https://github.com/${REPO}/releases`;
   let publishedAt = '';
@@ -787,7 +794,7 @@ async function checkUpdate() {
   try {
     // 先看有没有正式 Release，没有就退回 tags
     try {
-      const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers, signal });
+      const res = await githubFetch(`https://api.github.com/repos/${REPO}/releases/latest`, headers, signal);
       if (res.ok) {
         const rel = await res.json();
         latest = String(rel.tag_name || '').replace(/^v/i, '');
@@ -797,7 +804,7 @@ async function checkUpdate() {
     } catch (err) { /* 404 / 网络问题都走下面的 tags */ }
 
     if (!latest) {
-      const res = await fetch(`https://api.github.com/repos/${REPO}/tags?per_page=50`, { headers, signal });
+      const res = await githubFetch(`https://api.github.com/repos/${REPO}/tags?per_page=50`, headers, signal);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const tags = await res.json();
       const vers = (Array.isArray(tags) ? tags : [])
