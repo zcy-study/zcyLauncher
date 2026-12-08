@@ -23,8 +23,12 @@ jobs:
       - name: 解析标签
         id: tag
         run: |
-          TAG="${{ inputs.tag }}"
-          if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
+          RAW="${{ inputs.tag }}"
+          if [ -z "$RAW" ]; then RAW="${GITHUB_REF_NAME}"; fi
+          case "$RAW" in
+            v*) TAG="$RAW" ;;
+            *)  TAG="v$RAW" ;;
+          esac
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
@@ -46,5 +50,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG 已存在，跳过"
           else
-            gh release create "$TAG" --title "$VERSION" --notes-file NOTES.md
+            gh release create "$TAG" --title "$VERSION" --notes-file NOTES.md --verify-tag
           fi
