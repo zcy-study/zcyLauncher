@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('api', {
   openData: () => ipcRenderer.invoke('app:open-data'),
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
   getChangelog: () => ipcRenderer.invoke('app:changelog'),
+  checkUpdate: () => ipcRenderer.invoke('app:check-update'),
   saveSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
   pickClock: () => ipcRenderer.invoke('clock:pick'),
   shotFile: (payload) => ipcRenderer.invoke('shot:file', payload),

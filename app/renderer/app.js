@@ -108,6 +108,10 @@ const REASON_LABEL = {
 /* ---------------- 状态 ---------------- */
 
 let state = { games: [], settings: {}, running: [], sessions: [], dataDir: '', version: '1.0.0' };
+
+/** 检查更新的界面状态（声明要早于 init，避免 TDZ） */
+const update = { status: 'idle', latest: '', url: '', current: '' };
+let updateTried = false;
 let view = 'library';
 let query = '';
 let sortBy = 'recent';
@@ -302,6 +306,7 @@ function bindEvents() {
   }
 
   bindClearedDnD();
+  bindUpdate();
   bindCoverViewer();
   bindClearedTip();
 
@@ -2112,6 +2117,83 @@ async function toggleHistory() {
   requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' }));
 }
 
+/* ---------------- 检查更新 ---------------- */
+
+
+function renderUpdate() {
+  const card = $('#updateCard');
+  if (!card) return;
+  const chip = $('#updateChip');
+  const cur = $('#updateCur');
+  const latest = $('#updateLatest');
+  const hint = $('#updateHint');
+  const checkBtn = $('#btnCheckUpdate');
+  const goBtn = $('#btnGoUpdate');
+
+  cur.textContent = update.current || state.version || '—';
+  card.dataset.state = update.status;
+  chip.textContent = {
+    idle: '未检查',
+    checking: '检查中…',
+    latest: '已是最新',
+    outdated: '有新版本',
+    error: '连接失败'
+  }[update.status] || '未检查';
+
+  latest.textContent = update.latest || '—';
+  checkBtn.disabled = update.status === 'checking';
+  checkBtn.textContent = update.status === 'error' ? '重试' : '检查更新';
+  goBtn.classList.toggle('hidden', update.status !== 'outdated');
+
+  if (update.status === 'error') {
+    hint.classList.remove('hidden');
+    hint.textContent = '无法连接至 GitHub，暂时查不到版本与更新信息。请挂梯子后点「重试」。';
+  } else if (update.status === 'outdated') {
+    hint.classList.remove('hidden');
+    hint.textContent = `新版本 ${update.latest} 已发布，可前往 GitHub 查看更新内容并下载。`;
+  } else {
+    hint.classList.add('hidden');
+  }
+}
+
+async function runUpdateCheck() {
+  if (update.status === 'checking') return;
+  update.status = 'checking';
+  update.current = state.version || '';
+  renderUpdate();
+
+  try {
+    const res = await window.api.checkUpdate();
+    if (res && res.ok) {
+      update.status = res.hasNew ? 'outdated' : 'latest';
+      update.latest = res.latest || '';
+      update.url = res.url || '';
+    } else {
+      update.status = 'error';
+      update.latest = '';
+    }
+  } catch (err) {
+    update.status = 'error';
+    update.latest = '';
+  }
+  renderUpdate();
+}
+
+function bindUpdate() {
+  const checkBtn = $('#btnCheckUpdate');
+  const goBtn = $('#btnGoUpdate');
+  if (!checkBtn || checkBtn.dataset.bind === '1') return;
+  checkBtn.dataset.bind = '1';
+
+  checkBtn.addEventListener('click', runUpdateCheck);
+  goBtn.addEventListener('click', () => {
+    window.api.openExternal(update.url || 'https://github.com/zcy-study/zcyLauncher/releases');
+  });
+
+  update.current = state.version || '';
+  renderUpdate();
+}
+
 /* ---------------- 通关档案 ---------------- */
 
 const TIERS = [
@@ -2465,6 +2547,10 @@ function renderSettings() {
   $('#dataPath').textContent = state.dataDir || '—';
   $('#appVersion').textContent = state.version || '1.0.0';
   if (!historyCache && !historyLoading) loadHistory();
+  if (!updateTried) {
+    updateTried = true;
+    runUpdateCheck();
+  }
   $('#setBlur').checked = !!state.settings.blurCovers;
   $('#setTrayNotice').checked = state.settings.trayNotice !== false;
   $('#setShot').checked = !!state.settings.screenshotEnabled;
@@ -2930,6 +3016,14 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
+
+
+
+
+
+
+
 
 
 

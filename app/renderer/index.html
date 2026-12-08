@@ -295,6 +295,28 @@
             </div>
           </div>
 
+          <div class="update-card" id="updateCard">
+            <div class="update-head">
+              <span class="update-title">版本更新</span>
+              <span class="update-chip" id="updateChip">未检查</span>
+            </div>
+            <div class="update-grid">
+              <div class="update-cell">
+                <span>当前版本</span>
+                <b id="updateCur">1.0.0</b>
+              </div>
+              <div class="update-cell">
+                <span>最新版本</span>
+                <b id="updateLatest">—</b>
+              </div>
+            </div>
+            <p class="update-hint hidden" id="updateHint"></p>
+            <div class="update-actions">
+              <button class="update-btn" id="btnCheckUpdate" type="button">检查更新</button>
+              <button class="update-btn is-primary hidden" id="btnGoUpdate" type="button">前往下载</button>
+            </div>
+          </div>
+
           <button class="hist-toggle" id="btnHistory" type="button" aria-expanded="false" aria-controls="historyBox">
             <span class="hist-toggle-label">版本历史</span>
             <span class="hist-count" id="histCount"></span>

@@ -760,6 +760,62 @@ handle('app:open-external', (url) => {
   shell.openExternal(target);
   return { ok: true };
 });
+/* ---------------- 检查更新 ---------------- */
+
+const REPO = 'zcy-study/zcyLauncher';
+
+function compareVersion(a, b) {
+  const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i += 1) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return 0;
+}
+
+async function checkUpdate() {
+  const current = app.getVersion();
+  const headers = { 'User-Agent': 'zcyGalLauncher', Accept: 'application/vnd.github+json' };
+  const signal = AbortSignal.timeout(7000);
+  let latest = '';
+  let url = `https://github.com/${REPO}/releases`;
+  let publishedAt = '';
+
+  try {
+    // 先看有没有正式 Release，没有就退回 tags
+    try {
+      const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers, signal });
+      if (res.ok) {
+        const rel = await res.json();
+        latest = String(rel.tag_name || '').replace(/^v/i, '');
+        url = rel.html_url || url;
+        publishedAt = rel.published_at || '';
+      }
+    } catch (err) { /* 404 / 网络问题都走下面的 tags */ }
+
+    if (!latest) {
+      const res = await fetch(`https://api.github.com/repos/${REPO}/tags?per_page=50`, { headers, signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const tags = await res.json();
+      const vers = (Array.isArray(tags) ? tags : [])
+        .map((t) => String(t.name || '').replace(/^v/i, ''))
+        .filter((v) => /^\d+(\.\d+)*$/.test(v))
+        .sort(compareVersion);
+      latest = vers[vers.length - 1] || '';
+    }
+
+    if (!latest) return { ok: false, error: 'empty', current };
+    return { ok: true, current, latest, publishedAt, url, hasNew: compareVersion(latest, current) > 0 };
+  } catch (err) {
+    return { ok: false, error: 'network', current, message: String((err && err.message) || err) };
+  }
+}
+
+handle('app:check-update', () => checkUpdate());
+
 /* ---------------- 版本历史（读 CHANGELOG） ---------------- */
 
 let changelogCache = null;
