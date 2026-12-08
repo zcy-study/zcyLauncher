@@ -336,6 +336,16 @@ body:not(.layout-hero) .ico-grid { display: none; }
   display: block;
 }
 
+.brand-ver {
+  margin: 4px 0 20px;
+  font-size: 9px;
+  line-height: 1.2;
+  color: var(--text-3);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
 .brand-name {
   font-size: 10.5px;
   line-height: 1.2;
@@ -344,7 +354,6 @@ body:not(.layout-hero) .ico-grid { display: none; }
   white-space: nowrap;
   max-width: 74px;
   overflow: hidden;
-  margin-bottom: 22px;
   text-align: center;
 }
 
@@ -2945,3 +2954,31 @@ body.privacy .hero-cover:hover img { filter: none; }
 @media (max-width: 760px) {
   .update-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------------- 侧边栏：GitHub 入口的更新提示 ---------------- */
+
+.nav-gh-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.nav-dot {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #F2CE8C;
+  box-shadow: 0 0 0 2px #0B0B0F;
+}
+
+.nav-github.is-new { color: #F2CE8C; }
+.nav-github.is-new:hover {
+  color: #F2CE8C;
+  background: rgba(242, 206, 140, 0.1);
+}
+.nav-github.is-new span { color: #F2CE8C; }
+.nav-github.is-new span#ghLabel { font-size: 8.5px; letter-spacing: 0; }
+.nav-github.is-new svg { opacity: 1; }

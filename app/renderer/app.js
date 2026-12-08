@@ -301,7 +301,10 @@ function bindEvents() {
   const ghBtn = $('#navGithub');
   if (ghBtn) {
     ghBtn.addEventListener('click', () => {
-      window.api.openExternal('https://github.com/zcy-study/zcyLauncher');
+      const url = update.status === 'outdated' && update.url
+        ? update.url
+        : 'https://github.com/zcy-study/zcyLauncher';
+      window.api.openExternal(url);
     });
   }
 
@@ -479,9 +482,17 @@ function bindEvents() {
 
 /* ---------------- 渲染 ---------------- */
 
+function renderBrandVersion() {
+  const el = $('#brandVer');
+  if (!el) return;
+  const v = String(state.version || '').replace(/^v/i, '');
+  el.textContent = v ? 'v' + v : '';
+}
+
 function renderAll() {
   document.body.classList.toggle('privacy', !!state.settings.blurCovers);
   renderSidebar();
+  renderBrandVersion();
   applyLayout();
   renderNowbar();
 }
@@ -2145,6 +2156,24 @@ function renderUpdate() {
   checkBtn.textContent = update.status === 'error' ? '重试' : '检查更新';
   goBtn.classList.toggle('hidden', update.status !== 'outdated');
 
+  const ghBtn = $('#navGithub');
+  if (ghBtn) {
+    const isNew = update.status === 'outdated';
+    const dot = $('#ghDot');
+    const label = $('#ghLabel');
+    ghBtn.classList.toggle('is-new', isNew);
+    if (dot) dot.classList.toggle('hidden', !isNew);
+    if (label) {
+      label.innerHTML = isNew ? `GitHub<br />更新 ${esc(update.latest)}` : 'GitHub<br />仓库';
+    }
+    ghBtn.title = isNew
+      ? `有新版本 ${update.latest}，点击前往更新`
+      : '在浏览器中打开 GitHub 仓库';
+    ghBtn.setAttribute('aria-label', isNew
+      ? `有新版本 ${update.latest}，点击前往更新`
+      : '打开 GitHub 仓库（在浏览器中查看）');
+  }
+
   if (update.status === 'error') {
     hint.classList.remove('hidden');
     hint.textContent = '无法连接至 GitHub，暂时查不到版本与更新信息。请挂梯子后点「重试」。';
@@ -3016,6 +3045,8 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
+
 
 
 
