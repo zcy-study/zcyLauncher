@@ -2,18 +2,19 @@
 
 本项目的所有版本改动记录在这里。版本号遵循语义化版本，日期格式 `YYYY-MM-DD`。
 
-## [未发布]
+## [1.7.1] - 2026-12-08
 
 ### 修复
 
-- 挂着加速器时检查更新反而提示"无法连接至 GitHub"：之前用 Node 自带的 `fetch`，
-  它不跟随系统代理、也不认 Windows 证书库，加速器做了 TLS 中转就会握手失败（`UNABLE_TO_VERIFY_LEAF_SIGNATURE`）。
-  改用 Electron 的 `net.fetch`（Chromium 网络栈），和浏览器行为一致；封面搜索的 VNDB 请求同步修正
+- 挂着加速器时检查更新反而提示「无法连接至 GitHub」：之前用 Node 自带的 `fetch`，
+  它不跟随系统代理、也不认 Windows 证书库，加速器做了 TLS 中转就会握手失败
+  （`UNABLE_TO_VERIFY_LEAF_SIGNATURE`）。改用 Electron 的 `net.fetch`（Chromium 网络栈），
+  与浏览器行为一致；封面搜索的 VNDB 请求同步修正，超时放宽到 9 秒
 
 ### 新增
 
-- 侧边栏品牌下方新增版本号（如 `v1.7.0`），随 `package.json` 自动更新
-- 检查到新版本时，底部 GitHub 入口出现金色圆点，文案变为「更新 x.y.z」，
+- 侧边栏品牌下方常驻版本号（如 `v1.7.1`），随 `package.json` 自动更新
+- 检查到新版本时，底部 GitHub 入口亮起金色圆点，文案变为「更新 x.y.z」，
   点击直接打开对应 Release 页；没有更新时仍是原来的「GitHub 仓库」
 
 ## [1.7.0] - 2026-12-08
