@@ -2041,11 +2041,15 @@ function bindCoverViewer() {
   });
 }
 
-let historyLoaded = false;
+let historyCache = null;
+let historyLoading = false;
 
 function renderHistory(list) {
   const box = $('#historyBox');
   if (!box) return;
+
+  const count = $('#histCount');
+  if (count) count.textContent = list && list.length ? `${list.length} 个版本` : '';
 
   if (!list || !list.length) {
     box.innerHTML = `<div class="hist-empty">读不到本地更新日志，可以到 GitHub 仓库查看历史版本。</div>`;
@@ -2069,6 +2073,22 @@ function renderHistory(list) {
   }).join('');
 }
 
+/** 读一次就缓存；顺带把条数填进标题右侧的小胶囊 */
+async function loadHistory() {
+  if (historyCache) return historyCache;
+  if (historyLoading) return null;
+  historyLoading = true;
+  try {
+    historyCache = await window.api.getChangelog();
+  } catch (err) {
+    historyCache = null;
+  }
+  historyLoading = false;
+  const count = $('#histCount');
+  if (count) count.textContent = historyCache && historyCache.length ? `${historyCache.length} 个版本` : '';
+  return historyCache;
+}
+
 async function toggleHistory() {
   const btn = $('#btnHistory');
   const box = $('#historyBox');
@@ -2079,19 +2099,17 @@ async function toggleHistory() {
   btn.setAttribute('aria-expanded', String(open));
   btn.classList.toggle('is-open', open);
 
-  if (open && !historyLoaded) {
-    historyLoaded = true;
+  if (!open) return;
+
+  if (historyCache) {
+    renderHistory(historyCache);
+  } else {
     box.innerHTML = `<div class="hist-empty">正在读取…</div>`;
-    try {
-      const list = await window.api.getChangelog();
-      renderHistory(list);
-      // 展开后把列表带进视野，避免刚好卡在折叠线下
-      requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' }));
-    } catch (err) {
-      historyLoaded = false;
-      renderHistory([]);
-    }
+    const list = await loadHistory();
+    renderHistory(list || []);
   }
+  // 展开后把列表带进视野，避免刚好卡在折叠线下
+  requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' }));
 }
 
 /* ---------------- 通关档案 ---------------- */
@@ -2446,6 +2464,7 @@ function renderSettings() {
   $('#setDelay').value = state.settings.defaultInitialDelay || 6000;
   $('#dataPath').textContent = state.dataDir || '—';
   $('#appVersion').textContent = state.version || '1.0.0';
+  if (!historyCache && !historyLoading) loadHistory();
   $('#setBlur').checked = !!state.settings.blurCovers;
   $('#setTrayNotice').checked = state.settings.trayNotice !== false;
   $('#setShot').checked = !!state.settings.screenshotEnabled;
@@ -2910,6 +2929,8 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
+
 
 
 

@@ -278,14 +278,29 @@
         </div>
         <div class="panel">
           <div class="panel-head"><h3>关于</h3></div>
-          <div class="about">
-            <div><span>版本</span><b id="appVersion">1.0.0</b></div>
-            <div><span>快捷键</span><b>N 添加 · / 搜索 · Esc 返回</b></div>
+
+          <div class="about-card">
+            <img class="about-logo" src="avatar.png" alt="" draggable="false" />
+            <div class="about-id">
+              <div class="about-name">zcyGal 启动器</div>
+              <div class="about-sub">本地游戏库 · 启动 / 计时 / 截图</div>
+            </div>
+            <span class="about-ver" id="appVersion" title="当前版本">1.0.0</span>
           </div>
+
+          <div class="about-rows">
+            <div class="about-row">
+              <span>快捷键</span>
+              <b>N 添加 · / 搜索 · Esc 返回</b>
+            </div>
+          </div>
+
           <button class="hist-toggle" id="btnHistory" type="button" aria-expanded="false" aria-controls="historyBox">
             <span class="hist-toggle-label">版本历史</span>
+            <span class="hist-count" id="histCount"></span>
             <span class="hist-chev" aria-hidden="true">⌄</span>
           </button>
+
           <div class="history hidden" id="historyBox" role="region" aria-label="版本历史"></div>
         </div>
       </section>
