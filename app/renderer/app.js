@@ -109,6 +109,9 @@ const REASON_LABEL = {
 
 let state = { games: [], settings: {}, running: [], sessions: [], dataDir: '', version: '1.0.0' };
 
+/** 每个视图各记一份滚动位置：{ library: 0, settings: 420, ... } */
+const scrollMemory = {};
+
 /** 检查更新的界面状态（声明要早于 init，避免 TDZ） */
 const update = { status: 'idle', latest: '', url: '', current: '' };
 let updateTried = false;
@@ -545,9 +548,16 @@ function renderSidebar() {
 function switchView(next) {
   if (!next) return;
   if (openGameId) closeDetail();
+
+  // 记住离开时各页的滚动位置，回来时还原（否则设置页滑到底会带到别的页面）
+  const content = $('#content');
+  if (content && view) scrollMemory[view] = content.scrollTop;
+
   view = next;
   $$('.nav-item').forEach((b) => b.classList.toggle('is-active', b.dataset.view === next));
   applyLayout();
+
+  if (content) content.scrollTop = scrollMemory[next] || 0;
 }
 
 function sortedGames() {
@@ -2995,7 +3005,7 @@ window.__shotView = (v) => {
       if (btn) btn.click();
       console.log('[diag] backtest hidden=' + document.getElementById('detail').classList.contains('hidden') +
         ' openGame=' + openGameId);
-    }, 500);
+    }, 260);
     return;
   }
   if (v === 'pwdpanel') {
@@ -3045,6 +3055,7 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
 
 
 
