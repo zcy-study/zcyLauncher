@@ -1,0 +1,50 @@
+name: release
+
+# 打标签自动发布；也可以手动指定一个已存在的标签补发
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已存在的标签，例如 v1.7.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 解析标签
+        id: tag
+        run: |
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: 从 CHANGELOG 提取对应段落
+        run: |
+          VERSION="${{ steps.tag.outputs.version }}"
+          awk -v v="## [$VERSION]" 'index($0,v)==1{f=1;next} f&&/^## \[/{exit} f' CHANGELOG.md > NOTES.md
+          if [ ! -s NOTES.md ]; then
+            printf '这一版没有在 CHANGELOG.md 里找到对应段落，详见仓库提交记录。\n' > NOTES.md
+          fi
+          cat NOTES.md
+
+      - name: 创建 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          VERSION="${{ steps.tag.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，跳过"
+          else
+            gh release create "$TAG" --title "$VERSION" --notes-file NOTES.md
+          fi
