@@ -2677,13 +2677,26 @@ body.privacy .hero-cover:hover img { filter: none; }
 
 .hist-chev {
   margin-left: auto;
-  font-size: 14px;
-  line-height: 1;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
   color: var(--text-3);
-  transition: transform 0.2s ease, color 0.15s;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1), background 0.15s, color 0.15s;
 }
-.hist-toggle:hover .hist-chev { color: var(--text-2); }
-.hist-toggle.is-open .hist-chev { transform: rotate(180deg); }
+.hist-chev svg { display: block; }
+.hist-toggle:hover .hist-chev {
+  background: rgba(255, 255, 255, 0.085);
+  color: var(--text-2);
+}
+.hist-toggle.is-open .hist-chev {
+  transform: rotate(180deg);
+  background: rgba(242, 206, 140, 0.12);
+  color: #F2CE8C;
+}
 
 .history {
   margin-top: 12px;
