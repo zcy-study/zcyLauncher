@@ -760,6 +760,66 @@ handle('app:open-external', (url) => {
   shell.openExternal(target);
   return { ok: true };
 });
+/* ---------------- 版本历史（读 CHANGELOG） ---------------- */
+
+let changelogCache = null;
+
+/** 把 CHANGELOG.md 解析成 [{ version, date, groups: [{ title, items }] }] */
+function parseChangelog(text) {
+  const out = [];
+  let cur = null;
+  let group = null;
+
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trimEnd();
+
+    if (/^##\s+\[未发布\]/.test(line)) { cur = null; group = null; continue; }
+
+    const head = /^##\s+\[?([0-9][0-9.]*)\]?\s*(?:-\s*)?(\d{4}-\d{2}-\d{2})?/.exec(line);
+    if (head) {
+      cur = { version: head[1], date: head[2] || '', groups: [] };
+      group = null;
+      out.push(cur);
+      continue;
+    }
+    if (!cur) continue;
+
+    const sub = /^###\s+(.+)$/.exec(line);
+    if (sub) {
+      group = { title: sub[1].trim(), items: [] };
+      cur.groups.push(group);
+      continue;
+    }
+
+    const bullet = /^[-*]\s+(.+)$/.exec(line);
+    if (bullet && group) { group.items.push(bullet[1].trim()); continue; }
+
+    if (group && group.items.length && /^\s{2,}\S/.test(raw)) {
+      group.items[group.items.length - 1] += ' ' + line.trim();
+    }
+  }
+
+  return out.filter((v) => v.version && v.groups.length);
+}
+
+function readChangelog() {
+  if (changelogCache) return changelogCache;
+  const files = [
+    path.join(__dirname, '..', '..', 'CHANGELOG.md'),
+    path.join(process.resourcesPath || '', 'CHANGELOG.md')
+  ];
+  for (const file of files) {
+    try {
+      changelogCache = parseChangelog(fs.readFileSync(file, 'utf8'));
+      if (changelogCache.length) return changelogCache;
+    } catch (err) { /* 文件不存在就试下一个 */ }
+  }
+  changelogCache = [];
+  return changelogCache;
+}
+
+handle('app:changelog', () => readChangelog());
+
 
 
 handle('settings:update', (patch) => {

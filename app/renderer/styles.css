@@ -2570,3 +2570,130 @@ body.privacy .hero-cover:hover img { filter: none; }
   outline: 2px solid rgba(242, 206, 140, 0.55);
   outline-offset: 2px;
 }
+
+/* ---------------- 关于：版本历史 ---------------- */
+
+.hist-toggle {
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.022);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+.hist-toggle:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+.hist-toggle:focus-visible { outline: 2px solid rgba(242, 206, 140, 0.5); outline-offset: 2px; }
+
+.hist-toggle-label { letter-spacing: 0.02em; }
+
+.hist-chev {
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text-3);
+  transition: transform 0.18s ease;
+}
+.hist-toggle.is-open .hist-chev { transform: rotate(180deg); }
+
+.history {
+  margin-top: 10px;
+  padding: 2px 14px 2px 16px;
+  border-left: 1px solid var(--line);
+  max-height: 340px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.history::-webkit-scrollbar { width: 6px; }
+.history::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+
+.hist-item {
+  position: relative;
+  padding: 0 2px 16px 10px;
+}
+.hist-item:last-child { padding-bottom: 2px; }
+.hist-item::before {
+  content: '';
+  position: absolute;
+  left: -20px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+.hist-item.is-latest::before {
+  background: #F2CE8C;
+  box-shadow: 0 0 0 3px rgba(242, 206, 140, 0.14);
+}
+
+.hist-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.hist-ver {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.hist-item.is-latest .hist-ver { color: #F2CE8C; }
+.hist-now {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(242, 206, 140, 0.16);
+  color: #F2CE8C;
+  letter-spacing: 0.04em;
+}
+.hist-date {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.hist-group { margin-bottom: 6px; }
+.hist-group:last-child { margin-bottom: 0; }
+
+.hist-tag {
+  display: inline-block;
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.06em;
+  margin-bottom: 3px;
+}
+
+.hist-list {
+  margin: 0;
+  padding-left: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hist-list li {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.hist-list li::marker { color: rgba(255, 255, 255, 0.22); }
+
+.hist-empty {
+  font-size: 11.5px;
+  color: var(--text-3);
+  padding: 10px 2px;
+  line-height: 1.6;
+}

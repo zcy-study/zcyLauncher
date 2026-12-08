@@ -291,7 +291,10 @@ function bindEvents() {
 
   // 游玩热力：时间范围 / 年份 / 显示模式
   if ($('#heatMode')) {
-    const ghBtn = $('#navGithub');
+    const histBtn = $('#btnHistory');
+  if (histBtn) histBtn.addEventListener('click', toggleHistory);
+
+  const ghBtn = $('#navGithub');
   if (ghBtn) {
     ghBtn.addEventListener('click', () => {
       window.api.openExternal('https://github.com/zcy-study/zcyLauncher');
@@ -2038,6 +2041,59 @@ function bindCoverViewer() {
   });
 }
 
+let historyLoaded = false;
+
+function renderHistory(list) {
+  const box = $('#historyBox');
+  if (!box) return;
+
+  if (!list || !list.length) {
+    box.innerHTML = `<div class="hist-empty">读不到本地更新日志，可以到 GitHub 仓库查看历史版本。</div>`;
+    return;
+  }
+
+  box.innerHTML = list.map((v, i) => {
+    const groups = v.groups.map((g) => `
+      <div class="hist-group">
+        <span class="hist-tag">${esc(g.title)}</span>
+        <ul class="hist-list">${g.items.map((it) => `<li>${esc(it)}</li>`).join('')}</ul>
+      </div>`).join('');
+    return `<article class="hist-item ${i === 0 ? 'is-latest' : ''}">
+      <header class="hist-head">
+        <span class="hist-ver">${esc(v.version)}</span>
+        ${i === 0 ? '<span class="hist-now">当前</span>' : ''}
+        <span class="hist-date">${esc(v.date || '—')}</span>
+      </header>
+      ${groups}
+    </article>`;
+  }).join('');
+}
+
+async function toggleHistory() {
+  const btn = $('#btnHistory');
+  const box = $('#historyBox');
+  if (!btn || !box) return;
+
+  const open = box.classList.contains('hidden');
+  box.classList.toggle('hidden', !open);
+  btn.setAttribute('aria-expanded', String(open));
+  btn.classList.toggle('is-open', open);
+
+  if (open && !historyLoaded) {
+    historyLoaded = true;
+    box.innerHTML = `<div class="hist-empty">正在读取…</div>`;
+    try {
+      const list = await window.api.getChangelog();
+      renderHistory(list);
+      // 展开后把列表带进视野，避免刚好卡在折叠线下
+      requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' }));
+    } catch (err) {
+      historyLoaded = false;
+      renderHistory([]);
+    }
+  }
+}
+
 /* ---------------- 通关档案 ---------------- */
 
 const TIERS = [
@@ -2854,6 +2910,7 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
 
 
 
