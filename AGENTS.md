@@ -26,43 +26,52 @@
 **仓库里没有 exe**：`runtime/`（Electron 二进制，357MB）被 `.gitignore` 排除了，仓库里只有源码。
 没有运行时，`app/` 里那些 JS 一行都跑不起来。
 
+> **缺什么就自己补上，不要先问用户「要不要我帮你装」。**
+> 准备运行时、把 `zcyGal.exe` 造出来，是让项目能跑的必要步骤——直接做完，
+> 做完把结果（版本号、大小、校验值）告诉用户即可。只有真的下不动、需要用户提供离线包时，
+> 才回头找他。
+
 ### 1.1 先判断当前状态
 
 ```bash
-ls runtime/zcyGal.exe      # 有运行时 → 用「启动.bat」启动，见 1.2
+ls runtime/zcyGal.exe      # 有 → 跳到 1.5 验证能否启动
 ls app/node_modules        # 有 → 1.3 的 npm start 可用
 ```
+
+没有运行时 → **自己执行 1.2**，别把这一步抛回给用户。
 
 **不要直接跑 `runtime\zcyGal.exe`**：Electron 只在自己的 `resources\` 里找应用，
 找不到就加载自带的欢迎页，不会去认同级的 `app/`。必须把 app 目录作为参数传进去。
 
-### 1.2 方式一：双击 `启动.bat`（Windows，最省事）
+### 1.2 自己创建运行时（AI 直接执行）
 
-仓库根目录有 `启动.bat`，用户双击它即可。它做的事：
-
-0. `set ELECTRON_RUN_AS_NODE=` —— 清掉宿主终端可能带进来的这个变量
-   （带着它 Electron 会退化成纯 Node，进程秒退、零输出）
-1. 没有 `runtime\zcyGal.exe` → 调 `tools\setup-runtime.ps1`
-2. 下载 `electron-v45.2.1-win32-x64.zip`（约 158MB，先 npmmirror 镜像，失败回退 GitHub）
-3. 解压到 `runtime\`，把 `electron.exe` **改名成 `zcyGal.exe`**
-4. `start "" "runtime\zcyGal.exe" "%~dp0app" %*` —— **关键：末尾那个 app 路径不能省**
-
-AI 也可以直接调脚本，跳过双击：
+一条命令，跑完 `runtime/zcyGal.exe` 就出现了：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-runtime.ps1
 ```
 
-脚本行为：
+这个脚本会自动：
 
-- 已有 `runtime\zcyGal.exe` 就直接退出（幂等，可以放心重复跑）
-- 支持环境变量 `ZCYGAL_ELECTRON_ZIP` 指向本地 zip，网络不通时用它离线准备
-- 准备完之后，如果 `app/node_modules/electron` 存在但里面没有 dist，脚本会把它的 `dist`
-  做成指向 `runtime/` 的 junction 并写好 `path.txt`，这样 `npm start` 也能复用同一份运行时
-- **写这个脚本必须存成 UTF-8 with BOM**：Windows PowerShell 5.1 对无 BOM 的 UTF-8 会按 GBK 解码，
-  中文直接导致语法错误（`字符串缺少终止符`）。改它之前先确认 BOM 还在
+1. 下载 `electron-v45.2.1-win32-x64.zip`（约 158MB，先 npmmirror 镜像，失败回退 GitHub）
+2. 解压到 `runtime\`，把 `electron.exe` **改名成 `zcyGal.exe`**
+3. 如果 `app/node_modules/electron` 存在但里面没 dist，把它的 `dist` 做成指向 `runtime/`
+   的 junction 并写好 `path.txt`，让 `npm start` 也能复用同一份运行时
 
-### 1.3 方式二：`npm start`（有 Node，改代码时用）
+特征与注意事项：
+
+- **幂等**：已有 `runtime\zcyGal.exe` 就直接退出，可以放心重复跑
+- **离线**：`ZCYGAL_ELECTRON_ZIP=<zip 路径>` 可指向本地 zip，不联网也能准备
+- **必须 UTF-8 with BOM**：Windows PowerShell 5.1 对无 BOM 的 UTF-8 会按 GBK 解码，
+  中文直接语法报错（`字符串缺少终止符`）。改脚本之前先确认 BOM 还在
+- 跑完用 1.4.1 的三条（版本 / 体积 / 哈希）自证结果
+
+做完之后再告诉用户「运行时长这样」，日常启动让他双击 `启动.bat` 就行：
+那个批处理会 `set ELECTRON_RUN_AS_NODE=`，再
+`start "" "runtime\zcyGal.exe" "%~dp0app" %*`（**末尾 app 路径不能省**，否则打开的是
+Electron 欢迎页）。
+
+### 1.3 用 `npm start` 跑（有 Node、改代码时）
 
 ```bash
 cd app
@@ -75,7 +84,7 @@ npm start
 - **坑**：`@electron/get` 用 Node 的 `fetch` 下载二进制，挂了加速器/中间人代理时会报
   `TypeError: fetch failed`（证书不被信任）。遇到就改用 1.2 或 1.4
 
-### 1.4 方式三：手动准备运行时
+### 1.4 手动准备运行时（脚本跑不了时）
 
 1. 下载 `electron-v45.2.1-win32-x64.zip`（约 158MB，解压后 `runtime/` 约 357MB，其中 exe 238MB）
    （https://github.com/electron/electron/releases）
@@ -93,7 +102,7 @@ npm start
 `electron.exe` **改了个名字**，字节没变。整个 `runtime/` 是一份完整的 Electron 发行版
 （exe + 一堆 dll + `resources/` + `locales/`），源码在旁边的 `app/`，靠启动参数指过去。
 
-所以「做出一份和作者本地一样的 exe」= 拿到同一版本的官方二进制并改名：
+作者本地那份就是这么来的。你也可以直接照这条给用户造一份（不用等他开口问）：
 
 | 来源 | 做法 |
 |---|---|
@@ -173,6 +182,7 @@ data/            用户数据（library.json + covers/ + launcher.log），不�
 
 **别做的事**：
 
+- ❌ 别等用户说「帮我装一下运行时」才动手——缺了就按 1.2 自己建
 - ❌ 别在没确认启动成功之前就说「可以导入了」——白屏或没装好时导进去也没法验证
 - ❌ 别只丢一句「已启动」就结束，用户往往不知道这工具能自动导入
 - ❌ 别直接开导：先问清 exe 路径和封面的来源，避免猜错选到 `setup.exe` 之类

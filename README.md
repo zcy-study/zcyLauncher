@@ -80,6 +80,8 @@ CLAUDE.md     指向 AGENTS.md 的入口
 - 拉不下来时：手动下载 `electron-v45.2.1-win32-x64.zip` 放到任意位置，
   设一个环境变量指向它（`ZCYGAL_ELECTRON_ZIP`），再双击一次 `启动.bat` 即可跳过下载
 - 需要能联网、且系统允许运行 `.ps1`（脚本里已带 `-ExecutionPolicy Bypass`）
+- 也可以交给 AI 助手做：把仓库丢给它，`AGENTS.md` 1.2 写了让它自己把运行时和 `zcyGal.exe` 造出来、
+  再用版本/体积/哈希自证结果
 
 ### 方式二：`npm start`（有 Node，改代码时推荐）
 
