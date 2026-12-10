@@ -66,12 +66,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-runtime.ps1
   中文直接语法报错（`字符串缺少终止符`）。改脚本之前先确认 BOM 还在
 - 跑完用 1.4.1 的三条（版本 / 体积 / 哈希）自证结果
 
-**交付时就这么跟用户说**（别让他去点 exe）：
+**部署完的交付清单（四步，都要做）**
 
-> 运行时好了：`runtime\zcyGal.exe`，Electron 45.2.1，238MB，SHA256 `32e357fc…`。
+1. **报位置**：明确告诉用户 exe 在哪 —— `<仓库>\runtime\zcyGal.exe`，不是仓库根目录
+2. **报校验**：版本（`runtime/version`）、体积、品牌信息（若跑过 1.4.2）
+3. **说明启动方式**：双击仓库根的 `启动.bat`；**别让他去点 exe**
+4. **问一句要不要桌面快捷方式**，同意就跑 `brand-exe.ps1 -Desktop`（见 1.4.2）
+
+照着说就行：
+
+> 运行时好了，位置在 `<仓库>\runtime\zcyGal.exe`（Electron 45.2.1，238MB）。
 > 以后启动请**双击仓库根目录的 `启动.bat`**。
 > `runtime\zcyGal.exe` 不用点——它只是 Electron 内核，不带参数跑会蹦出 Electron 的欢迎页，
 > 看着像另一个软件，其实不是坏了。
+>
+> 要不要我给它在桌面建个快捷方式？桌面上会出现带图标的「zcyGal 启动器」，双击直接进库。
+
+用户说「要」→ 跑：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1 -Desktop
+```
+
+（只建仓库根的就用 `-Shortcut`，两个都要就一起加。脚本会打印生成的 `.lnk` 路径；
+如果系统拦了 COM，它会给出「右键 exe → 发送到桌面快捷方式，再在目标末尾补 app 路径」的手工做法。）
 
 日常启动走的是 `启动.bat`：它先 `set ELECTRON_RUN_AS_NODE=`，再
 `start "" "runtime\zcyGal.exe" "%~dp0app" %*`（**末尾 app 路径不能省**，
@@ -142,8 +160,9 @@ Get-Content runtime\version          # → 45.2.1
 # 注入图标 + 版本信息（就地改 runtime\zcyGal.exe，自动备份）
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1
 
-# 顺便在仓库根生成一个带自定义图标的快捷方式
+# 顺便建快捷方式：仓库根 / 桌面（可同时加）
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1 -Shortcut
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1 -Desktop
 
 # 想还原成原始 electron.exe
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1 -Restore
@@ -167,7 +186,8 @@ sha256          = c828153c…        （变了，正常）
 
 - ❗ **品牌化的 exe 仍然留在 `runtime\` 里，不要拷到仓库根或别处。** 实测把单个 exe 拷出来跑会报
   `Invalid file descriptor to ICU data` —— 缺 `icudtl.dat`、那堆 dll 和 `resources\`。
-  「外层要有个能双击的东西」这个需求，用 `启动.bat` 或 `-Shortcut` 生成的快捷方式解决，不是靠搬 exe
+  「外层要有个能双击的东西」这个需求，用 `启动.bat` 或 `-Shortcut` / `-Desktop` 生成的快捷方式解决，
+  不是靠搬 exe
 - ❗ 品牌化后哈希变了：1.4.1 的「三点核对」只对**未品牌化**的官方副本有效
 
 **几个容易想歪的地方**

@@ -129,8 +129,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1
 ```
 
 注入后 `ProductName` / `FileDescription` / `FileVersion` 都会变成自己的（版本取自 `app/package.json`），
-原文件备份成同目录的 `.brand-backup`，随时可以 `-Restore` 还原；加 `-Shortcut` 还会在仓库根生成一个
-带图标的快捷方式。
+原文件备份成同目录的 `.brand-backup`，随时可以 `-Restore` 还原；加 `-Shortcut` 会在仓库根生成快捷方式，
+加 `-Desktop` 会在桌面生成 `zcyGal 启动器.lnk`（都带注入后的图标，双击直接进库）。
 
 exe 的位置不变——**仍必须待在 `runtime/`**，单独拷出去会因为缺 `icudtl.dat` 和那堆 dll 而启动失败。
 

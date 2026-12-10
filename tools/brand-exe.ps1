@@ -17,7 +17,8 @@ param(
   [string]$Icon = '',
   [string]$Rcedit = '',
   [switch]$Restore,
-  [switch]$Shortcut
+  [switch]$Shortcut,
+  [switch]$Desktop
 )
 
 $ErrorActionPreference = 'Stop'
@@ -139,15 +140,30 @@ Write-Host ("  sha256         = " + (Get-FileSha256 $Target))
 Write-Host ""
 Write-Host "启动方式不变：双击仓库根目录的 启动.bat（或上线后用快捷方式）。" -ForegroundColor Green
 
-if ($Shortcut) {
-  $lnkPath = Join-Path $root 'zcyGal 启动器.lnk'
-  $shell = New-Object -ComObject WScript.Shell
-  $sc = $shell.CreateShortcut($lnkPath)
-  $sc.TargetPath = $Target
-  $sc.Arguments = '"' + (Join-Path $root 'app') + '"'
-  $sc.WorkingDirectory = $root
-  $sc.IconLocation = $Target + ',0'
-  $sc.Description = 'zcyGal 启动器'
-  $sc.Save()
-  Write-Host "已在仓库根创建快捷方式：zcyGal 启动器.lnk（带自定义图标，双击即可启动）"
+if ($Shortcut -or $Desktop) {
+  function New-LauncherLink([string]$dir) {
+    if (-not (Test-Path $dir)) { throw "目录不存在：$dir" }
+    $lnkPath = Join-Path $dir 'zcyGal 启动器.lnk'
+    $shell = New-Object -ComObject WScript.Shell
+    $sc = $shell.CreateShortcut($lnkPath)
+    $sc.TargetPath = $Target
+    $sc.Arguments = '"' + (Join-Path $root 'app') + '"'
+    $sc.WorkingDirectory = $root
+    $sc.IconLocation = $Target + ',0'
+    $sc.Description = 'zcyGal 启动器'
+    $sc.Save()
+    return $lnkPath
+  }
+
+  try {
+    if ($Shortcut) { Write-Host ("仓库根快捷方式：" + (New-LauncherLink $root)) }
+    if ($Desktop) {
+      $desktop = [Environment]::GetFolderPath('Desktop')
+      Write-Host ("桌面快捷方式：" + (New-LauncherLink $desktop))
+    }
+  } catch {
+    Write-Host "快捷方式创建失败：$($_.Exception.Message)" -ForegroundColor Yellow
+    Write-Host "可以手动：右键 runtime\zcyGal.exe → 发送到 → 桌面快捷方式，"
+    Write-Host "再在快捷方式属性的「目标」末尾补上 app 路径：$root\app"
+  }
 }
