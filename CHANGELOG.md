@@ -32,6 +32,16 @@
 - README「本地运行」重写：解释「为什么 clone 下来没有 exe」，给出两条启动路径
   （npm start / 手动放运行时）与最低 Electron 版本要求
 
+## [未发布]
+
+### 新增
+
+- 新增 `启动.bat` 与 `tools/setup-runtime.ps1`：clone 后双击 `启动.bat` 即可运行。
+  首次会自动下载 Electron 45.2.1（先走 npmmirror 镜像，失败回退 GitHub），
+  解压到 `runtime/` 并改名 `zcyGal.exe`，之后每次双击秒开
+- 支持 `ZCYGAL_ELECTRON_ZIP` 指向本地安装包，下载不通时可离线准备运行时
+- README「本地运行」改为三种方式并列：双击启动.bat / npm start / 手动放运行时
+
 ## [1.7.2] - 2026-12-08
 
 ### 文档

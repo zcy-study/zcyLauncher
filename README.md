@@ -29,7 +29,8 @@ app/
   preload.js  contextIsolation 下的 IPC 白名单
   renderer/   界面：原生 JS + CSS + HTML，无构建
 assets/       应用图标（ico / png）
-tools/        批量导入脚本（import-games.js）
+tools/        批量导入脚本（import-games.js）、运行时准备脚本（setup-runtime.ps1）
+启动.bat       一键准备运行时并启动（首次会下载 Electron）
 使用说明.txt   面向使用者的功能说明
 AGENTS.md     面向 AI 助手的操作指南（导入游戏 / 封面 / 数据校验）
 CLAUDE.md     指向 AGENTS.md 的入口
@@ -64,9 +65,22 @@ CLAUDE.md     指向 AGENTS.md 的入口
 **clone 下来没有 exe 是正常的。** `runtime/` 是 357MB 的 Electron 二进制，被 `.gitignore` 排除了；
 仓库里只有程序源码（`app/`），exe 只是用来跑这些源码的「浏览器内核」。
 
-两种启动方式，选一种：
+三种启动方式，按顺手程度选：
 
-### 方式一：`npm start`（有 Node，改代码时推荐）
+### 方式一：双击 `启动.bat`（最省事）
+
+```
+双击仓库根目录的 启动.bat
+```
+
+第一次运行会自动下载 Electron 45.2.1（约 110MB，先走国内镜像，失败回退 GitHub），
+解压到 `runtime/` 并改名成 `zcyGal.exe`，然后启动。之后每次双击都是秒开。
+
+- 拉不下来时：手动下载 `electron-v45.2.1-win32-x64.zip` 放到任意位置，
+  设一个环境变量指向它（`ZCYGAL_ELECTRON_ZIP`），再双击一次 `启动.bat` 即可跳过下载
+- 需要能联网、且系统允许运行 `.ps1`（脚本里已带 `-ExecutionPolicy Bypass`）
+
+### 方式二：`npm start`（有 Node，改代码时推荐）
 
 ```bash
 cd app
@@ -74,13 +88,13 @@ npm install
 npm start
 ```
 
-`npm install` 会把 Electron 45.2.1 一并装上（约 100MB），`npm start` 直接拉起窗口。
+`npm install` 会把 Electron 一并装上（约 100MB），`npm start` 直接拉起窗口。
 数据默认落在仓库的 `data/`（首次运行自动创建），改完代码重启窗口即可生效。
 
 > 如果卡在下载 Electron 报 `fetch failed`，通常是挂了加速器或公司代理——先关掉再装，
-> 或改用方式二。
+> 或改用方式一 / 方式三。
 
-### 方式二：手动放运行时（没有 Node 也行）
+### 方式三：手动放运行时（完全离线）
 
 1. 从 https://github.com/electron/electron/releases 下载 `electron-v45.2.1-win32-x64.zip`
 2. 解压到 `runtime/`，把 `electron.exe` 改名成 `zcyGal.exe`
