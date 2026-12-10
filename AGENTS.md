@@ -87,6 +87,47 @@ npm start
 **版本要求 ≥ Electron 22**：`net.fetch` 从 22 才有。低于 22 也能启动，
 但代码会回退到 Node `fetch`，挂代理时检查更新会失败。
 
+#### 1.4.1 所谓的「生成 exe」到底是生成什么
+
+**它不是编译出来的，也没有打包步骤。** `runtime/zcyGal.exe` 就是官方 Electron 的
+`electron.exe` **改了个名字**，字节没变。整个 `runtime/` 是一份完整的 Electron 发行版
+（exe + 一堆 dll + `resources/` + `locales/`），源码在旁边的 `app/`，靠启动参数指过去。
+
+所以「做出一份和作者本地一样的 exe」= 拿到同一版本的官方二进制并改名：
+
+| 来源 | 做法 |
+|---|---|
+| 官方 zip（推荐，离线可用） | 下载 `electron-v45.2.1-win32-x64.zip` → 解压到 `runtime/` → `electron.exe` 改名 `zcyGal.exe` |
+| 跑脚本 | `tools/setup-runtime.ps1` 就是干这个的（镜像优先、失败回退 GitHub） |
+| npm 包（`npm install` 成功时） | `app/node_modules/electron/dist/` 里已经是一份解压好的运行时，把它整目录拷到 `runtime/`，再把 `electron.exe` 改名 |
+
+做完用三条核对是否和作者本地一致：
+
+```powershell
+# 1. 版本：这个文件由解压时的 Electron 版本决定
+Get-Content runtime\version          # → 45.2.1
+
+# 2. 体积：win32-x64 · 45.2.1 的 exe 是 249,788,928 字节
+(Get-Item runtime\zcyGal.exe).Length
+
+# 3. 哈希（可选，仅对 45.2.1 有效）
+(Get-FileHash runtime\zcyGal.exe -Algorithm SHA256).Hash.ToLower()
+#   32e357fc856feadd1e51531f47811d2621483e5a58815eb4999154d7c9baea3b
+```
+
+三条都对上，那就是和作者本地完全相同的一份（改名不改变字节，所以哈希一致）。
+
+**几个容易想歪的地方**
+
+- ❌ **不能只拷贝一个 exe**：缺了同目录的 dll / `resources/` / `locales/`，
+  双击会直接报错或闪退。要拷就拷整个 `runtime/`（357MB）
+- ❌ **`zcyGal.exe --version` 不可靠**：环境里带着 `ELECTRON_RUN_AS_NODE=1` 时它退化成 Node，
+  会打印 `v24.22.1`（Node 版本）而不是 `v45.2.1`。查版本看 `runtime/version` 文件更稳
+- ⚠️ **版本号别乱改**：exe 的版本由下载的 Electron 决定，改文件名不影响版本；
+  想换版本就整目录换一份新的
+- ℹ️ 如果哪天要做「真正的单文件 exe」（源码打进去、不带 `app/` 目录），那是 asar /
+  electron-builder 的活，**当前项目没做，也不建议**：没有构建链、改一行代码不用重打包
+
 ### 1.5 怎么算启动成功
 
 - 窗口正常出现，侧边栏底部显示版本号（如 `v1.7.2`）
