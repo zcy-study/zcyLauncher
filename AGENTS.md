@@ -1,10 +1,10 @@
 # AGENTS.md · 给 AI 助手的操作指南
 
 这个文件是写给 AI 编码助手（Claude Code / Cursor / Copilot / WorkBuddy / ChatGPT 等）看的。
-当用户说「帮我把这个游戏加进 zcyGal 启动器」「帮我换一下封面」「帮我批量导入这几个 galgame」时，
-先读完本文再动手。
+当用户说「帮我把这个仓库跑起来」「帮我把这个游戏加进 zcyGal 启动器」「帮我换一下封面」
+「帮我批量导入这几个 galgame」时，先读完本文再动手。
 
-> 面向人类的说明书在同目录的 `使用说明.txt`，本文只讲「怎么安全地导入数据」。
+> 面向人类的说明书在同目录的 `使用说明.txt`。
 
 ---
 
@@ -12,21 +12,92 @@
 
 1. **数据文件**：`data/library.json`（UTF-8、无 BOM 的 JSON，2 空格缩进）
 2. **封面目录**：`data/covers/`，文件名必须是 `<游戏id>.<扩展名>`
-3. **改文件前必须让用户退出启动器**（托盘图标右键 → 退出）。
+3. **改数据前必须让用户退出启动器**（托盘图标右键 → 退出）。
    主进程内存里常驻一份 store，**没有热重载**：运行中改磁盘不会被读取，
    而且它下次存盘（每次操作、每 500ms 防抖）会把你的改动整个覆盖掉，表现就是「改了没反应」。
 
-三种导入方式见第 2、3、4 节，按数量与场景自己选：
-
-| 场景 | 用哪种 |
-|---|---|
-| 1~2 个游戏，用户就在电脑前 | 方式 A：走界面 |
-| 一次 3 个以上、或用户直接给了清单 | 方式 B：`tools/import-games.js` |
-| 脚本跑不了（没有 Node）、或要修改已有条目 | 方式 C：手写 JSON |
+> 第一次接触这个仓库？先看第 1 节把它跑起来；要导入/修改游戏数据跳到第 3 节起。
 
 ---
 
-## 1. 数据结构
+## 1. 先把项目跑起来（clone 之后的第一件事）
+
+**仓库里没有 exe**：`runtime/`（Electron 二进制，357MB）被 `.gitignore` 排除了，仓库里只有源码。
+没有运行时，`app/` 里那些 JS 一行都跑不起来。
+
+### 1.1 先判断当前状态
+
+```bash
+ls runtime/zcyGal.exe      # 有 → 直接启动，跳到 1.5
+ls app/node_modules        # 有 → 1.3 的 npm start 可用
+```
+
+### 1.2 方式一：双击 `启动.bat`（Windows，最省事）
+
+仓库根目录有 `启动.bat`，用户双击它即可。它的逻辑是：
+
+1. 没有 `runtime\zcyGal.exe` → 调 `tools\setup-runtime.ps1`
+2. 下载 `electron-v45.2.1-win32-x64.zip`（先 npmmirror 镜像，失败回退 GitHub）
+3. 解压到 `runtime\`，把 `electron.exe` **改名成 `zcyGal.exe`**
+4. `start` 启动它
+
+AI 也可以直接调脚本，跳过双击：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-runtime.ps1
+```
+
+脚本行为：
+
+- 已有 `runtime\zcyGal.exe` 就直接退出（幂等，可以放心重复跑）
+- 支持环境变量 `ZCYGAL_ELECTRON_ZIP` 指向本地 zip，网络不通时用它离线准备
+- **写这个脚本必须存成 UTF-8 with BOM**：Windows PowerShell 5.1 对无 BOM 的 UTF-8 会按 GBK 解码，
+  中文直接导致语法错误（`字符串缺少终止符`）。改它之前先确认 BOM 还在
+
+### 1.3 方式二：`npm start`（有 Node，改代码时用）
+
+```bash
+cd app
+npm install
+npm start
+```
+
+- `npm install` 会装 Electron 45.2.1（约 100MB），`package-lock.json` 已提交
+- 启动后 root 自动识别为仓库根，数据落在 `<仓库>/data`（首次运行自建）
+- **坑**：`@electron/get` 用 Node 的 `fetch` 下载二进制，挂了加速器/中间人代理时会报
+  `TypeError: fetch failed`（证书不被信任）。遇到就改用 1.2 或 1.4
+
+### 1.4 方式三：手动准备运行时
+
+1. 下载 `electron-v45.2.1-win32-x64.zip`
+   （https://github.com/electron/electron/releases）
+2. 解压到 `runtime/`
+3. 把 `electron.exe` 改名成 `zcyGal.exe`
+4. 双击，或命令行 `runtime\zcyGal.exe`（会自动加载同级的 `app/`）
+
+**版本要求 ≥ Electron 22**：`net.fetch` 从 22 才有。低于 22 也能启动，
+但代码会回退到 Node `fetch`，挂代理时检查更新会失败。
+
+### 1.5 怎么算启动成功
+
+- 窗口正常出现，侧边栏底部显示版本号（如 `v1.7.2`）
+- `data/launcher.log` 里有 `启动 root=<仓库绝对路径>`
+- 数据目录默认 `<仓库>/data`，可用 `--data <目录>` 覆盖
+- 应用是**单实例**的：已经在运行时再启动只会把旧窗口叫到前面。要重新加载代码，先托盘右键 → 退出
+- 关窗口 ≠ 退出：默认收进托盘，计时继续
+
+### 1.6 运行时的目录约定
+
+```
+runtime/         Electron 运行时（zcyGal.exe + 一堆 dll/pak），不入库
+app/             程序源码，入库
+app/node_modules 依赖（uiohook-napi、electron），不入库
+data/            用户数据（library.json + covers/ + launcher.log），不入库
+```
+
+---
+
+## 2. 数据结构
 
 `data/library.json` 顶层：
 
@@ -39,7 +110,7 @@
 }
 ```
 
-### 1.1 `games[]` 字段
+### 2.1 `games[]` 字段
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
@@ -54,7 +125,7 @@
 | `released` | string |  | 发售日 `YYYY-MM-DD`，来自 VNDB |
 | `vndbId` | string |  | 如 `v17`，VNDB 匹配过才有 |
 | `engine` | string |  | 引擎名（如 `KiriKiri`）。**VNDB 不提供、界面也不自动填**，只能手工写 |
-| `trackMode` | string | ✅ | `folder` / `process` / `original` / `name`（见 1.3） |
+| `trackMode` | string | ✅ | `folder` / `process` / `original` / `name`（见 2.3） |
 | `trackValue` | string |  | 仅 `trackMode: "name"` 时用，填进程名（不带 .exe） |
 | `initialDelay` | number |  | 启动后等多久开始检测（毫秒），默认 `6000` |
 | `totalSeconds` | number | ✅ | 累计游玩秒数，新游戏写 `0` |
@@ -70,7 +141,7 @@
 | `addedAt` | number | ✅ | 添加时间戳（毫秒） |
 | `updatedAt` | number | ✅ | 最后修改时间戳（毫秒） |
 
-### 1.2 `sessions[]`（游玩记录，一般不要动）
+### 2.2 `sessions[]`（游玩记录，一般不要动）
 
 ```json
 { "id": "s_3e6f0bc4ef29", "gameId": "g_48300b0e799a", "startedAt": 1794317339063,
@@ -80,7 +151,7 @@
 
 只有用户明确要求「补一条游玩记录」时才追加，`seconds` 要和 `endedAt - startedAt` 对得上。
 
-### 1.3 `trackMode` 怎么选
+### 2.3 `trackMode` 怎么选
 
 | 值 | 含义 | 什么时候用 |
 |---|---|---|
@@ -91,7 +162,15 @@
 
 ---
 
-## 2. 方式 A：走界面操作
+## 3. 导入游戏：先选方式
+
+| 场景 | 用哪种 |
+|---|---|
+| 1~2 个游戏，用户就在电脑前 | 方式 A：走界面 |
+| 一次 3 个以上、或用户直接给了清单 | 方式 B：`tools/import-games.js` |
+| 脚本跑不了（没有 Node）、或要修改已有条目 | 方式 C：手写 JSON |
+
+### 3.1 方式 A：走界面操作
 
 一步步告诉用户：
 
@@ -104,17 +183,15 @@
 
 **界面会自动做的**：校验 exe 路径、下载封面到 `data/covers/<id>.<ext>`、维护 `coverVersion`。
 如果**添加之后**又点了详情页的「封面 → 按名称在线匹配」，还会顺带回填
-`originalName` / `developer` / `released` / `vndbId`（见第 5 节）。
+`originalName` / `developer` / `released` / `vndbId`（见第 4 节）。
 
-代价是每个游戏都要手动点一遍，几十个的时候很慢——那种情况用第 3 节。
+代价是每个游戏都要手动点一遍，几十个的时候很慢——那种情况用 3.2。
 
----
-
-## 3. 方式 B：用导入脚本（批量）
+### 3.2 方式 B：用导入脚本（批量）
 
 仓库里带了 `tools/import-games.js`，零依赖，跑一次把清单里的游戏全部写进去。
 
-### 3.1 准备清单 `games.json`
+准备清单 `games.json`：
 
 ```json
 [
@@ -141,7 +218,7 @@
 只有 `name` 和 `exePath` 必填；`coverFile` 是**本地**封面路径（jpg / jpeg / png / webp），
 没有就留空，之后可以在界面里补。
 
-### 3.2 先 dry run，再真跑
+先 dry run，再真跑：
 
 ```bash
 node tools/import-games.js --list games.json --data "E:\gal\zcyGal启动器\data" --dry
@@ -164,7 +241,7 @@ node tools/import-games.js --name "千恋万花" --exe "E:\gal\...\senren_chs.ex
 重启启动器即可看到新游戏。
 ```
 
-### 3.3 脚本帮你兜的底
+脚本帮你兜的底：
 
 - **检测启动器是否在跑**（`tasklist` 查 `zcyGal.exe`），在跑就拒绝执行，除非加 `--force`
 - 校验 exe 存在、封面格式合法
@@ -173,19 +250,17 @@ node tools/import-games.js --name "千恋万花" --exe "E:\gal\...\senren_chs.ex
 - 先备份 `library.json.bak-<时间>`，再 `.tmp → rename` 原子落盘
 - 写完重新读一遍校验：JSON 合法、id 唯一、exe 与封面都在
 
----
-
-## 4. 方式 C：手写 JSON
+### 3.3 方式 C：手写 JSON
 
 脚本用不了时走这条，**必须按顺序做**。
 
-### 4.1 准备
+**准备**
 
 1. 让用户退出启动器，确认进程列表里没有 `zcyGal.exe`
 2. 备份：`copy data\library.json data\library.json.bak`
 3. `JSON.parse` 一次，确认原文件合法
 
-### 4.2 生成对象
+**生成对象**
 
 ```js
 const crypto = require('crypto');
@@ -222,7 +297,7 @@ const game = {
 
 路径带中文、空格都正常；JSON 里反斜杠写成 `\\`。写完用 `fs.existsSync` 验一次。
 
-### 4.3 封面
+**封面**
 
 图片存成 `data/covers/<id>.<ext>`，然后：
 
@@ -233,17 +308,13 @@ game.coverVersion = Date.now();          // 必须更新，否则界面还显示
 
 扩展名变了要删掉旧文件，否则 `covers/` 里会同时有 `<id>.jpg` 和 `<id>.png`。
 
-### 4.4 写回
+**写回与校验**
 
 ```js
 data.games.push(game);
 fs.writeFileSync('data/library.json.tmp', JSON.stringify(data, null, 2), 'utf8');
 fs.renameSync('data/library.json.tmp', 'data/library.json');   // 原子替换
-```
 
-### 4.5 校验（必做）
-
-```js
 const check = JSON.parse(fs.readFileSync('data/library.json', 'utf8'));
 const ids = check.games.map((g) => g.id);
 if (new Set(ids).size !== ids.length) throw new Error('id 重复');
@@ -257,7 +328,7 @@ for (const g of check.games) {
 
 ---
 
-## 5. 游戏信息从哪来（VNDB）
+## 4. 游戏信息从哪来（VNDB）
 
 界面上的「按名称自动匹配」背后调的是 VNDB，**一次会拿到 5 样东西**：
 
@@ -272,7 +343,7 @@ for (const g of check.games) {
 **`engine` 不在其中**——VNDB 不提供，界面也没有输入框，想填只能在 JSON 里手写。
 留空完全不影响启动和计时，不必强求。
 
-### 5.1 手工查 VNDB（要自己写数据时）
+### 4.1 手工查 VNDB（要自己写数据时）
 
 ```bash
 curl -s https://api.vndb.org/kana/vn \
@@ -285,7 +356,7 @@ curl -s https://api.vndb.org/kana/vn \
 - 封面取 `image.url`，下载时带 `Referer: https://vndb.org/`
 - 取不到（网络不通、VNDB 没收录）就退回「本地图片 / 不设封面」，**不要让导入卡住**
 
-### 5.2 封面要求
+### 4.2 封面要求
 
 - 格式：`jpg / jpeg / png / webp`
 - 卡片是 `object-fit: cover`（填满+裁切），**竖版 2:3 最合适**，横版长图上下会被切
@@ -294,7 +365,7 @@ curl -s https://api.vndb.org/kana/vn \
 
 ---
 
-## 6. 边界与禁忌
+## 5. 边界与禁忌
 
 - ❌ 不要改 `settings.lock*`（启动密码）相关字段
 - ❌ 不要删除不认识的字段——可能是新版本加的
@@ -305,25 +376,31 @@ curl -s https://api.vndb.org/kana/vn \
 
 ---
 
-## 7. 常见问题
+## 6. 常见问题
 
 | 现象 | 多半是 |
 |---|---|
+| 双击 `启动.bat` 一闪而过 | PowerShell 被策略拦 / 下载失败；改用手动方式（1.4） |
+| `启动.bat` 报 `字符串缺少终止符` | `setup-runtime.ps1` 的 UTF-8 BOM 丢了 |
+| `npm start` 报 `Electron failed to install correctly` | Electron 二进制没下下来，改用 1.2 或 1.4 |
+| 窗口打开但一片空白 | 渲染进程脚本报错，看 `data/launcher.log` 与开发者工具 |
 | 导入后列表没出现 | JSON 语法错 / 没重启启动器 / `games` 没写回 |
 | 封面不显示 | `cover` 与 `covers/` 里文件名不一致，或 `coverVersion` 没更新 |
 | 封面显示旧图 | 同上，`coverVersion` 是缓存键，换图必须改 |
 | 启动后不计时 | `trackMode` 不对，改成 `folder` 或 `process` 再试 |
 | 启动提示找不到游戏 | `exePath` 写错（斜杠方向、漏目录层级、盘符大小写都可能导致） |
-| 脚本拒绝执行 | 启动器还开着，让用户托盘右键 → 退出 |
+| 导入脚本拒绝执行 | 启动器还开着，让用户托盘右键 → 退出 |
 
 ---
 
-## 8. 收尾自检清单
+## 7. 收尾自检清单
 
 ```
+[ ] 项目能起来：runtime/zcyGal.exe 存在，或 npm start 正常
+[ ] 数据目录确认过（默认 <仓库>/data，可能被 --data 覆盖）
 [ ] 启动器已退出（脚本会自动检查）
 [ ] library.json 已备份
-[ ] 字段齐全（对照 1.1），没有多删少补
+[ ] 字段齐全（对照 2.1），没有多删少补
 [ ] id 是 g_ + 12 位小写 hex 且不重复
 [ ] exePath 真实存在
 [ ] 封面文件名 = <id>.<ext>，cover 字段一致，coverVersion 已更新

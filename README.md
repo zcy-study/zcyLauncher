@@ -15,7 +15,8 @@ Electron + 原生 JavaScript（主进程 / 渲染进程都是 CommonJS，无框�
 ## 怎么用
 
 - **人看**：[使用说明.txt](使用说明.txt) —— 添加游戏、选封面、计时规则、截图、通关分级、常见问题
-- **AI 助手看**：[AGENTS.md](AGENTS.md) —— 数据结构、封面规范、三种导入方式与校验清单。
+- **AI 助手看**：[AGENTS.md](AGENTS.md) —— clone 后怎么跑起来、数据结构、封面规范、
+  三种导入方式与校验清单。
   把这个仓库丢给 Claude Code / Cursor / WorkBuddy 之类的工具，让它读这份文件就能帮你导游戏、
   换封面、检查数据有没有写坏
 - **批量导入**：`node tools/import-games.js --list games.json --data <数据目录>`，
