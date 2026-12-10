@@ -74,7 +74,7 @@ CLAUDE.md     指向 AGENTS.md 的入口
 双击仓库根目录的 启动.bat
 ```
 
-第一次运行会自动下载 Electron 45.2.1（约 110MB，先走国内镜像，失败回退 GitHub），
+第一次运行会自动下载 Electron 45.2.1（zip 约 158MB，先走国内镜像，失败回退 GitHub），
 解压到 `runtime/` 并改名成 `zcyGal.exe`，然后启动。之后每次双击都是秒开。
 
 - 拉不下来时：手动下载 `electron-v45.2.1-win32-x64.zip` 放到任意位置，
@@ -89,8 +89,12 @@ npm install
 npm start
 ```
 
-`npm install` 会把 Electron 一并装上（约 100MB），`npm start` 直接拉起窗口。
+`npm install` 会把 Electron 一并装上（和上面的 zip 是同一个包，约 158MB），`npm start` 直接拉起窗口。
 数据默认落在仓库的 `data/`（首次运行自动创建），改完代码重启窗口即可生效。
+
+> 如果显示 `Electron failed to install correctly`，说明二进制没下下来。跑一次
+> `启动.bat`（等价于 `tools/setup-runtime.ps1`），脚本会把 `app/node_modules/electron`
+> 指到 `runtime/`，`npm start` 就能复用现成的运行时，不用再下一份。
 
 > 如果卡在下载 Electron 报 `fetch failed`，通常是挂了加速器或公司代理——先关掉再装，
 > 或改用方式一 / 方式三。
@@ -98,8 +102,13 @@ npm start
 ### 方式三：手动放运行时（完全离线）
 
 1. 从 https://github.com/electron/electron/releases 下载 `electron-v45.2.1-win32-x64.zip`
+   （约 158MB，解压后 `runtime/` 约 357MB）
 2. 解压到 `runtime/`，把 `electron.exe` 改名成 `zcyGal.exe`
-3. 双击 `runtime/zcyGal.exe`，它会自动加载同级的 `app/` 目录
+3. **双击 `启动.bat`** 启动 —— 它会带上 `app` 目录作为参数
+
+> ⚠️ 别直接双击 `runtime\zcyGal.exe`：Electron 只会在自己的 `resources\` 里找应用，
+> 找不到就显示它自带的欢迎页，不会去加载同级的 `app/`。命令行的话要显式给路径：
+> `runtime\zcyGal.exe "E:\gal\zcyGal启动器\app"`
 
 Electron 别低于 **22**（`net.fetch` 从这个版本才有；再低也能启动，但挂代理时检查更新会失败）。
 

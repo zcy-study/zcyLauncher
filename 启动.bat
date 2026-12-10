@@ -1,10 +1,15 @@
 @echo off
 chcp 65001 >nul
 setlocal
+
+rem Some IDE / agent terminals export ELECTRON_RUN_AS_NODE=1,
+rem which turns Electron into plain Node and fails silently.
+set ELECTRON_RUN_AS_NODE=
+
 cd /d "%~dp0"
 
 if not exist "runtime\zcyGal.exe" (
-  echo 首次运行：准备 Electron 运行时（约 110MB，只需一次）...
+  echo 首次运行：准备 Electron 运行时（约 158MB，只需一次）...
   powershell -NoProfile -ExecutionPolicy Bypass -File "tools\setup-runtime.ps1"
   if errorlevel 1 (
     echo.
@@ -16,5 +21,7 @@ if not exist "runtime\zcyGal.exe" (
   )
 )
 
-start "" "runtime\zcyGal.exe"
+rem Pass the app folder explicitly: Electron only looks inside resources\
+rem and falls back to its welcome page instead of loading the sibling app folder.
+start "" "runtime\zcyGal.exe" "%~dp0app" %*
 exit /b 0

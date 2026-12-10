@@ -20,8 +20,21 @@
 
 ### 修复
 
+- **双击 `启动.bat` 打开的是 Electron 自带的欢迎页，不是启动器**：Electron 只在自己的
+  `resources\` 里找应用，裸跑 exe 不会去加载同级的 `app/`。批处理改为
+  `start "" "runtime\zcyGal.exe" "%~dp0app" %*`，把 app 目录当参数传进去；
+  README 与 AGENTS 里「双击 exe 会自动加载 app」的错误说法一并订正
+- `启动.bat` 开头清掉 `ELECTRON_RUN_AS_NODE`：某些 IDE / Agent 的内置终端会带这个变量，
+  Electron 会退化成纯 Node 去跑主进程，进程不到 1 秒退出且零输出
+- 文档里的下载体积写错了：实际 zip 约 158MB（不是 110MB），解压后 `runtime/` 约 357MB（exe 238MB）
 - 在设置页滑到底部后切到别的页面，页面仍停在最下方：现在每个视图各自记住滚动位置，
   切换时还原（首次进入从顶部开始）
+
+### 调整
+
+- `setup-runtime.ps1` 准备完运行时后，如果 `app/node_modules/electron` 存在但二进制缺失，
+  会把它的 `dist` 做成指向 `runtime/` 的 junction 并写好 `path.txt`，
+  这样 `npm start` 复用同一份运行时，不必再下 158MB
 
 ### 文档
 

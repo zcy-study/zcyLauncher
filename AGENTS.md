@@ -29,18 +29,23 @@
 ### 1.1 先判断当前状态
 
 ```bash
-ls runtime/zcyGal.exe      # 有 → 直接启动，跳到 1.5
+ls runtime/zcyGal.exe      # 有运行时 → 用「启动.bat」启动，见 1.2
 ls app/node_modules        # 有 → 1.3 的 npm start 可用
 ```
 
+**不要直接跑 `runtime\zcyGal.exe`**：Electron 只在自己的 `resources\` 里找应用，
+找不到就加载自带的欢迎页，不会去认同级的 `app/`。必须把 app 目录作为参数传进去。
+
 ### 1.2 方式一：双击 `启动.bat`（Windows，最省事）
 
-仓库根目录有 `启动.bat`，用户双击它即可。它的逻辑是：
+仓库根目录有 `启动.bat`，用户双击它即可。它做的事：
 
+0. `set ELECTRON_RUN_AS_NODE=` —— 清掉宿主终端可能带进来的这个变量
+   （带着它 Electron 会退化成纯 Node，进程秒退、零输出）
 1. 没有 `runtime\zcyGal.exe` → 调 `tools\setup-runtime.ps1`
-2. 下载 `electron-v45.2.1-win32-x64.zip`（先 npmmirror 镜像，失败回退 GitHub）
+2. 下载 `electron-v45.2.1-win32-x64.zip`（约 158MB，先 npmmirror 镜像，失败回退 GitHub）
 3. 解压到 `runtime\`，把 `electron.exe` **改名成 `zcyGal.exe`**
-4. `start` 启动它
+4. `start "" "runtime\zcyGal.exe" "%~dp0app" %*` —— **关键：末尾那个 app 路径不能省**
 
 AI 也可以直接调脚本，跳过双击：
 
@@ -52,6 +57,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-runtime.ps1
 
 - 已有 `runtime\zcyGal.exe` 就直接退出（幂等，可以放心重复跑）
 - 支持环境变量 `ZCYGAL_ELECTRON_ZIP` 指向本地 zip，网络不通时用它离线准备
+- 准备完之后，如果 `app/node_modules/electron` 存在但里面没有 dist，脚本会把它的 `dist`
+  做成指向 `runtime/` 的 junction 并写好 `path.txt`，这样 `npm start` 也能复用同一份运行时
 - **写这个脚本必须存成 UTF-8 with BOM**：Windows PowerShell 5.1 对无 BOM 的 UTF-8 会按 GBK 解码，
   中文直接导致语法错误（`字符串缺少终止符`）。改它之前先确认 BOM 还在
 
@@ -63,18 +70,19 @@ npm install
 npm start
 ```
 
-- `npm install` 会装 Electron 45.2.1（约 100MB），`package-lock.json` 已提交
+- `npm install` 会装 Electron 45.2.1（约 158MB 的二进制），`package-lock.json` 已提交
 - 启动后 root 自动识别为仓库根，数据落在 `<仓库>/data`（首次运行自建）
 - **坑**：`@electron/get` 用 Node 的 `fetch` 下载二进制，挂了加速器/中间人代理时会报
   `TypeError: fetch failed`（证书不被信任）。遇到就改用 1.2 或 1.4
 
 ### 1.4 方式三：手动准备运行时
 
-1. 下载 `electron-v45.2.1-win32-x64.zip`
+1. 下载 `electron-v45.2.1-win32-x64.zip`（约 158MB，解压后 `runtime/` 约 357MB，其中 exe 238MB）
    （https://github.com/electron/electron/releases）
 2. 解压到 `runtime/`
 3. 把 `electron.exe` 改名成 `zcyGal.exe`
-4. 双击，或命令行 `runtime\zcyGal.exe`（会自动加载同级的 `app/`）
+4. 启动方式：双击 `启动.bat`，或命令行
+   `runtime\zcyGal.exe "<仓库>\app"`（**app 路径必填**，裸跑会显示 Electron 欢迎页）
 
 **版本要求 ≥ Electron 22**：`net.fetch` 从 22 才有。低于 22 也能启动，
 但代码会回退到 Node `fetch`，挂代理时检查更新会失败。
@@ -86,6 +94,13 @@ npm start
 - 数据目录默认 `<仓库>/data`，可用 `--data <目录>` 覆盖
 - 应用是**单实例**的：已经在运行时再启动只会把旧窗口叫到前面。要重新加载代码，先托盘右键 → 退出
 - 关窗口 ≠ 退出：默认收进托盘，计时继续
+
+**两个失败长相，一眼就能认出来**：
+
+| 看到什么 | 说明 |
+|---|---|
+| 窗口标题是 `Electron`、内容是官方欢迎页、仓库里没生成 `data/` | 启动时**没传 app 路径**（裸跑 exe），回去看 1.2 / 1.4 |
+| 进程启动不到 1 秒就退出、没有任何输出 | 环境里带着 `ELECTRON_RUN_AS_NODE=1`，先 `set ELECTRON_RUN_AS_NODE=` 再启动 |
 
 ### 1.6 运行时的目录约定
 
@@ -406,9 +421,11 @@ curl -s https://api.vndb.org/kana/vn \
 
 | 现象 | 多半是 |
 |---|---|
+| 窗口是 Electron 欢迎页、没有 `data/` | 启动时没传 app 路径（裸跑 exe），见 1.2 / 1.4 |
+| 进程秒退、零输出 | 环境带 `ELECTRON_RUN_AS_NODE=1`，先清掉再启动 |
 | 双击 `启动.bat` 一闪而过 | PowerShell 被策略拦 / 下载失败；改用手动方式（1.4） |
 | `启动.bat` 报 `字符串缺少终止符` | `setup-runtime.ps1` 的 UTF-8 BOM 丢了 |
-| `npm start` 报 `Electron failed to install correctly` | Electron 二进制没下下来，改用 1.2 或 1.4 |
+| `npm start` 报 `Electron failed to install correctly` | 二进制没下下来；跑一次 `setup-runtime.ps1` 会把 npm 侧指到 `runtime/` |
 | 窗口打开但一片空白 | 渲染进程脚本报错，看 `data/launcher.log` 与开发者工具 |
 | 导入后列表没出现 | JSON 语法错 / 没重启启动器 / `games` 没写回 |
 | 封面不显示 | `cover` 与 `covers/` 里文件名不一致，或 `coverVersion` 没更新 |

@@ -75,6 +75,22 @@ Rename-Item (Join-Path $runtimeDir 'electron.exe') 'zcyGal.exe' -Force
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
 
+# 可选：如果 npm 装过 electron 但二进制没下下来，把它指到刚准备好的 runtime，
+# 这样 `npm start` 也能直接用，不必再下一份 158MB。
+$npmElectron = Join-Path $root 'app\node_modules\electron'
+$npmDist = Join-Path $npmElectron 'dist'
+if ((Test-Path $npmElectron) -and -not (Test-Path (Join-Path $npmDist 'electron.exe'))) {
+  try {
+    if (-not (Test-Path $npmDist)) {
+      New-Item -ItemType Junction -Path $npmDist -Target $runtimeDir | Out-Null
+    }
+    Set-Content -Path (Join-Path $npmElectron 'path.txt') -Value 'zcyGal.exe' -NoNewline -Encoding ascii
+    Write-Host "已让 app\node_modules\electron 复用 runtime，npm start 也可以用了"
+  } catch {
+    Write-Host "（跳过 npm 侧复用：$($_.Exception.Message)）"
+  }
+}
+
 if (Test-Path $target) {
   Write-Host "运行时已准备好：$target"
   exit 0
