@@ -119,6 +119,21 @@ Electron 别低于 **22**（`net.fetch` 从这个版本才有；再低也能启�
 
 `uiohook-napi` 是可选依赖（鼠标侧键截图），没装就自动降级成只用键盘快捷键，不影响启动。
 
+### 可选：给 exe 换图标和版本信息
+
+默认那份 exe 的图标是 Electron 的原子标，属性里也写着 Electron（它就是官方 `electron.exe` 改名的）。
+想让它在资源管理器里看起来像自己的软件：
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1
+```
+
+注入后 `ProductName` / `FileDescription` / `FileVersion` 都会变成自己的（版本取自 `app/package.json`），
+原文件备份成同目录的 `.brand-backup`，随时可以 `-Restore` 还原；加 `-Shortcut` 还会在仓库根生成一个
+带图标的快捷方式。
+
+exe 的位置不变——**仍必须待在 `runtime/`**，单独拷出去会因为缺 `icudtl.dat` 和那堆 dll 而启动失败。
+
 ## 平台
 
 仅 Windows。用到了 `uiohook-napi`（全局鼠标侧键）与 `taskkill`（关闭时钟进程）。

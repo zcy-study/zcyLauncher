@@ -132,6 +132,44 @@ Get-Content runtime\version          # → 45.2.1
 
 三条都对上，那就是和作者本地完全相同的一份（改名不改变字节，所以哈希一致）。
 
+> 如果已经跑过 1.4.2 的品牌化，哈希会变，这套核对就不再适用——改看 `VersionInfo` 里的 ProductName。
+
+#### 1.4.2 品牌化：换图标与版本信息（可选）
+
+默认那份 exe 的文件图标是 Electron 的原子标，属性里写的也是 Electron。想让它看起来像自己的软件：
+
+```powershell
+# 注入图标 + 版本信息（就地改 runtime\zcyGal.exe，自动备份）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1
+
+# 顺便在仓库根生成一个带自定义图标的快捷方式
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1 -Shortcut
+
+# 想还原成原始 electron.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1 -Restore
+```
+
+实测效果：
+
+```
+ProductName     = zcyGal 启动器
+FileDescription = zcyGal 启动器
+FileVersion     = 1.7.2            （取自 app/package.json）
+体积            = 249,973,248 bytes（原 249,788,928，图标 +184KB）
+sha256          = c828153c…        （变了，正常）
+原始备份        = runtime\zcyGal.exe.brand-backup
+```
+
+脚本用的是 rcedit：先在 `tools\rcedit-x64.exe` 找，没有就用 `npm pack rcedit` 取一份并缓存，
+都没有会提示手动放置或用 `-Rcedit <路径>` 指定。
+
+**两条硬规则**
+
+- ❗ **品牌化的 exe 仍然留在 `runtime\` 里，不要拷到仓库根或别处。** 实测把单个 exe 拷出来跑会报
+  `Invalid file descriptor to ICU data` —— 缺 `icudtl.dat`、那堆 dll 和 `resources\`。
+  「外层要有个能双击的东西」这个需求，用 `启动.bat` 或 `-Shortcut` 生成的快捷方式解决，不是靠搬 exe
+- ❗ 品牌化后哈希变了：1.4.1 的「三点核对」只对**未品牌化**的官方副本有效
+
 **几个容易想歪的地方**
 
 - ❌ **不能只拷贝一个 exe**：缺了同目录的 dll / `resources/` / `locales/`，

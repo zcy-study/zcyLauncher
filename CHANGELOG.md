@@ -6,6 +6,8 @@
 
 ### 新增
 
+- `tools/brand-exe.ps1`：给 `runtime\zcyGal.exe` 注入图标与版本信息（rcedit），
+  属性里显示「zcyGal 启动器 / 1.7.2」，自动备份原文件，支持 `-Restore` 还原、`-Shortcut` 建根目录快捷方式
 - `tools/import-games.js`：批量导入脚本，零依赖。读一份 `games.json` 清单就能把游戏连同封面
   一次性写进 `library.json`；自动备份、按 exePath 去重、检测启动器是否在跑、写完复查
 - `AGENTS.md` 重写为完整的导入指南：三种方式（界面 / 脚本 / 手写 JSON）、VNDB 字段来源表、
@@ -38,6 +40,9 @@
 
 ### 文档
 
+- `AGENTS.md` 新增 1.4.2「品牌化」：脚本用法与实测数据（ProductName / FileVersion / 体积 / 新哈希），
+  并明确两条硬规则——品牌化的 exe 仍留在 `runtime/`（单拷出去会报 ICU 数据缺失），
+  品牌化后哈希变化使 1.4.1 的三点核对失效
 - `AGENTS.md` 讲清「exe 看起来不一样」这件事：它就是官方 `electron.exe` 改名，图标是 Electron 的
   原子标，**不能靠外观判断**，要核 `runtime/version` + 字节数 + SHA256；同时补上交付话术
   「请双击 `启动.bat`，别点 exe」和三条禁令（别挪到根目录、别只拷 exe、别把 app 塞进 resources 魔改）
