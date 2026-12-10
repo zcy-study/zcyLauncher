@@ -4,17 +4,25 @@
 当用户说「帮我把这个游戏加进 zcyGal 启动器」「帮我换一下封面」「帮我批量导入这几个 galgame」时，
 先读完本文再动手。
 
-> 面向人类的说明书在同目录的 `使用说明.txt`，本文只讲「怎么安全地改数据」。
+> 面向人类的说明书在同目录的 `使用说明.txt`，本文只讲「怎么安全地导入数据」。
 
 ---
 
 ## 0. 先记住三件事
 
-1. **数据文件**：`data/library.json`（UTF-8、无 BOM 的 JSON）
+1. **数据文件**：`data/library.json`（UTF-8、无 BOM 的 JSON，2 空格缩进）
 2. **封面目录**：`data/covers/`，文件名必须是 `<游戏id>.<扩展名>`
 3. **改文件前必须让用户退出启动器**（托盘图标右键 → 退出）。
-   主进程内存里常驻一份 store，运行中改磁盘会在它下次保存时被覆盖，看起来就是「改了没用」。
-   两种导入方式见第 2、3 节，按用户的情况自己选。
+   主进程内存里常驻一份 store，**没有热重载**：运行中改磁盘不会被读取，
+   而且它下次存盘（每次操作、每 500ms 防抖）会把你的改动整个覆盖掉，表现就是「改了没反应」。
+
+三种导入方式见第 2、3、4 节，按数量与场景自己选：
+
+| 场景 | 用哪种 |
+|---|---|
+| 1~2 个游戏，用户就在电脑前 | 方式 A：走界面 |
+| 一次 3 个以上、或用户直接给了清单 | 方式 B：`tools/import-games.js` |
+| 脚本跑不了（没有 Node）、或要修改已有条目 | 方式 C：手写 JSON |
 
 ---
 
@@ -37,15 +45,15 @@
 |---|---|---|---|
 | `id` | string | ✅ | `g_` + 12 位小写十六进制，全局唯一，**不要修改已有 id** |
 | `name` | string | ✅ | 列表显示名 |
-| `exePath` | string | ✅ | 启动文件绝对路径（Windows 用反斜杠，JSON 里要转义成 `\\`） |
+| `exePath` | string | ✅ | 启动文件绝对路径（Windows 用反斜杠，JSON 里转义成 `\\`） |
 | `workDir` | string |  | 工作目录，默认取 exe 所在目录 |
-| `originalName` | string |  | 原名（日文/英文名） |
-| `cover` | string \| null |  | 封面文件名，如 `g_b0db4e405ae6.jpg`；没有就写 `null` |
-| `coverVersion` | number |  | 毫秒时间戳。**换了封面必须改**，用于破缓存 |
-| `developer` | string |  | 开发商 |
-| `released` | string |  | 发售日 `YYYY-MM-DD` |
-| `vndbId` | string |  | 如 `v17`，从 VNDB 抓过才有 |
-| `engine` | string |  | 引擎名，如 `KiriKiri` / `RenPy` |
+| `originalName` | string |  | 原名（日文/英文名），来自 VNDB |
+| `cover` | string \| null |  | 封面文件名，如 `g_b0db4e405ae6.jpg`；没有写 `null` |
+| `coverVersion` | number |  | 毫秒时间戳。**换封面必须改**，它是缓存键 |
+| `developer` | string |  | 开发商，来自 VNDB |
+| `released` | string |  | 发售日 `YYYY-MM-DD`，来自 VNDB |
+| `vndbId` | string |  | 如 `v17`，VNDB 匹配过才有 |
+| `engine` | string |  | 引擎名（如 `KiriKiri`）。**VNDB 不提供、界面也不自动填**，只能手工写 |
 | `trackMode` | string | ✅ | `folder` / `process` / `original` / `name`（见 1.3） |
 | `trackValue` | string |  | 仅 `trackMode: "name"` 时用，填进程名（不带 .exe） |
 | `initialDelay` | number |  | 启动后等多久开始检测（毫秒），默认 `6000` |
@@ -55,10 +63,10 @@
 | `lastPlayedAt` | number \| null |  | 最近游玩时间戳，新游戏写 `null` |
 | `status` | string | ✅ | `unplayed` / `playing` / `cleared` |
 | `clearSave` | string |  | `local`（存档在本机）/ `external`（存档不在本地） |
-| `tier` | string |  | 通关分级：`top` / `high` / `upperMid` / `mid` / `lowerMid` / `low`，未分级就省略 |
+| `tier` | string |  | 通关分级：`top` / `high` / `upperMid` / `mid` / `lowerMid` / `low` |
 | `clearedAt` | number |  | 标记通关的时间戳 |
 | `notes` | string |  | 备注 |
-| `tags` | string[] | ✅ | 标签，没有就写 `[]` |
+| `tags` | string[] | ✅ | 标签，没有写 `[]` |
 | `addedAt` | number | ✅ | 添加时间戳（毫秒） |
 | `updatedAt` | number | ✅ | 最后修改时间戳（毫秒） |
 
@@ -70,16 +78,16 @@
   "heartbeatAt": 1794317352065, "counted": true }
 ```
 
-只有用户明确要求「补一条游玩记录」时才追加，且 `seconds` 要和 `endedAt - startedAt` 对得上。
+只有用户明确要求「补一条游玩记录」时才追加，`seconds` 要和 `endedAt - startedAt` 对得上。
 
 ### 1.3 `trackMode` 怎么选
 
 | 值 | 含义 | 什么时候用 |
 |---|---|---|
 | `folder` | 目录里有进程在跑就算在玩 | **默认推荐**，对付破解壳/启动器最稳 |
-| `process` | 进程及子进程 | 目录里有别的程序也会被误判时 |
+| `process` | 进程及子进程 | 目录里有别的程序会被误判时 |
 | `original` | 只认启动的那一个进程 | 多开场景 |
-| `name` | 按进程名匹配 | 启动器自己拉起进程、exe 不固定的情况 |
+| `name` | 按进程名匹配 | exe 不固定、由启动器拉起进程时 |
 
 ---
 
@@ -88,29 +96,96 @@
 一步步告诉用户：
 
 1. 点右上角「添加游戏」，或按 `N`
-2. 填名称
-3. 「启动文件」选游戏目录里平时双击的那个 exe（汉化版通常是 `*_chs.exe`）
-4. 封面点「按名称自动匹配」（走 VNDB），搜不到就「从本地选择图片」
+2. 填名称（留空会用 exe 文件名）
+3. 「启动文件」选游戏目录里平时双击的那个 exe（汉化版通常是 `*_chs.exe`，
+   别选 `setup.exe` / `uninst.exe` / 运行库）
+4. 封面点「按名称自动匹配」（走 VNDB）→ 挑一张；搜不到就「从本地选择图片」
 5. 点「添加」
 
-界面会替你做掉这些事：校验 exe 路径存在、下载封面到 `data/covers/`、维护 `coverVersion`。
+**界面会自动做的**：校验 exe 路径、下载封面到 `data/covers/<id>.<ext>`、维护 `coverVersion`。
+如果**添加之后**又点了详情页的「封面 → 按名称在线匹配」，还会顺带回填
+`originalName` / `developer` / `released` / `vndbId`（见第 5 节）。
+
 代价是每个游戏都要手动点一遍，几十个的时候很慢——那种情况用第 3 节。
 
 ---
 
-## 3. 方式 B：直接改 JSON
+## 3. 方式 B：用导入脚本（批量）
 
-适合批量导入（一次 5 个以上）、用户机器上打不开界面、或者用户明确说「你自己改文件」。
+仓库里带了 `tools/import-games.js`，零依赖，跑一次把清单里的游戏全部写进去。
 
-### 3.1 准备
+### 3.1 准备清单 `games.json`
+
+```json
+[
+  {
+    "name": "千恋万花",
+    "exePath": "E:\\gal\\PC\\千恋万花\\senren_chs.exe",
+    "originalName": "千恋＊万花",
+    "developer": "ゆずソフト",
+    "released": "2016-07-29",
+    "coverFile": "D:\\cover\\senren.jpg",
+    "tags": ["和风", "柚子社"],
+    "notes": ""
+  },
+  {
+    "name": "Summer Pockets",
+    "exePath": "E:/gal/PC/SummerPockets/SummerPockets_chs.exe",
+    "developer": "Key",
+    "released": "2018-06-29",
+    "coverFile": "D:/cover/summerpockets.png"
+  }
+]
+```
+
+只有 `name` 和 `exePath` 必填；`coverFile` 是**本地**封面路径（jpg / jpeg / png / webp），
+没有就留空，之后可以在界面里补。
+
+### 3.2 先 dry run，再真跑
+
+```bash
+node tools/import-games.js --list games.json --data "E:\gal\zcyGal启动器\data" --dry
+node tools/import-games.js --list games.json --data "E:\gal\zcyGal启动器\data"
+```
+
+单个游戏也可以：
+
+```bash
+node tools/import-games.js --name "千恋万花" --exe "E:\gal\...\senren_chs.exe" --cover "D:\cover\senren.jpg"
+```
+
+输出大概是这样：
 
 ```
-1) 让用户退出启动器（托盘右键 → 退出），确认进程里没有 zcyGal.exe
-2) 备份：  copy data\library.json data\library.json.bak
-3) 读文件，JSON.parse 一下确认原本是合法的
+✓ 新增 2 个游戏（总数 26）
+  + 千恋万花   id=g_ba4e0e0f9681   封面=g_ba4e0e0f9681.jpg
+  + Summer Pockets   id=g_f7dd64d2ca42   封面=g_f7dd64d2ca42.jpg
+  备份：data\library.json.bak-2026-12-10T12-37-03-279Z
+重启启动器即可看到新游戏。
 ```
 
-### 3.2 生成一个游戏对象
+### 3.3 脚本帮你兜的底
+
+- **检测启动器是否在跑**（`tasklist` 查 `zcyGal.exe`），在跑就拒绝执行，除非加 `--force`
+- 校验 exe 存在、封面格式合法
+- 按 `exePath` 去重：导入过的会跳过，重复跑不会加两遍
+- 生成 `g_` + 12 位 hex 的 id、复制封面到 `covers/<id>.<ext>`、写好 `coverVersion`
+- 先备份 `library.json.bak-<时间>`，再 `.tmp → rename` 原子落盘
+- 写完重新读一遍校验：JSON 合法、id 唯一、exe 与封面都在
+
+---
+
+## 4. 方式 C：手写 JSON
+
+脚本用不了时走这条，**必须按顺序做**。
+
+### 4.1 准备
+
+1. 让用户退出启动器，确认进程列表里没有 `zcyGal.exe`
+2. 备份：`copy data\library.json data\library.json.bak`
+3. `JSON.parse` 一次，确认原文件合法
+
+### 4.2 生成对象
 
 ```js
 const crypto = require('crypto');
@@ -119,15 +194,15 @@ const now = Date.now();
 
 const game = {
   id,
-  name: '9-nine- 九次九日九重色',
-  originalName: '9-nine-ここのつここのかここのいろ',
-  exePath: 'E:\\gal\\PC\\9-nine-1\\9-nine-九次九日九重色_chs.exe',
-  workDir: 'E:\\gal\\PC\\9-nine-1',
+  name: '千恋万花',
+  originalName: '千恋＊万花',
+  exePath: 'E:\\gal\\PC\\千恋万花\\senren_chs.exe',
+  workDir: 'E:\\gal\\PC\\千恋万花',
   engine: '',
-  cover: null,          // 封面就绪后改成 "<id>.jpg"
+  cover: null,            // 封面就绪后改成 "<id>.jpg"
   coverVersion: 0,
-  developer: '',
-  released: '',
+  developer: 'ゆずソフト',
+  released: '2016-07-29',
   vndbId: '',
   trackMode: 'folder',
   trackValue: '',
@@ -145,99 +220,113 @@ const game = {
 };
 ```
 
-**路径要点**：`exePath` 必须真实存在（改完用 `fs.existsSync` 验证一次）；
-带中文、空格都正常，不用转义；JSON 里反斜杠写成 `\\`。
+路径带中文、空格都正常；JSON 里反斜杠写成 `\\`。写完用 `fs.existsSync` 验一次。
 
-### 3.3 封面
+### 4.3 封面
 
-三个来源，按优先级：
-
-1. **VNDB（推荐）**
-   ```http
-   POST https://api.vndb.org/kana/vn
-   Content-Type: application/json
-   User-Agent: zcyGalLauncher
-
-   { "filters": ["search", "=", "9-nine"], "fields": "id,title,image.url", "results": 5 }
-   ```
-   取 `results[].image.url`（竖版封面），下载后存成 `data/covers/<id>.<ext>`。
-
-2. **用户本地图片**：`jpg / jpeg / png / webp`，其他格式请先转码。
-
-3. **不要**用搜索引擎随便抓图：链接经常失效，且版权不干净。
-
-存好文件后：
+图片存成 `data/covers/<id>.<ext>`，然后：
 
 ```js
 game.cover = path.basename(coverFile);   // 只写文件名，不要写绝对路径
 game.coverVersion = Date.now();          // 必须更新，否则界面还显示旧图
 ```
 
-> 文件名必须与 `<id>` 完全一致（含扩展名）。扩展名变了要删掉旧文件，
-> 否则 `covers/` 里会同时存在 `<id>.jpg` 和 `<id>.png`。
+扩展名变了要删掉旧文件，否则 `covers/` 里会同时有 `<id>.jpg` 和 `<id>.png`。
 
-### 3.4 写回
+### 4.4 写回
 
 ```js
 data.games.push(game);
-fs.writeFileSync('data/library.json', JSON.stringify(data, null, 2), 'utf8');
+fs.writeFileSync('data/library.json.tmp', JSON.stringify(data, null, 2), 'utf8');
+fs.renameSync('data/library.json.tmp', 'data/library.json');   // 原子替换
 ```
 
-### 3.5 校验（必做）
+### 4.5 校验（必做）
 
 ```js
-// 1. JSON 合法
-JSON.parse(fs.readFileSync('data/library.json', 'utf8'));
-
-// 2. id 唯一
-const ids = data.games.map((g) => g.id);
+const check = JSON.parse(fs.readFileSync('data/library.json', 'utf8'));
+const ids = check.games.map((g) => g.id);
 if (new Set(ids).size !== ids.length) throw new Error('id 重复');
-
-// 3. exe 存在
-for (const g of data.games) if (!fs.existsSync(g.exePath)) console.warn('路径不存在', g.name, g.exePath);
-
-// 4. 封面文件对得上
-for (const g of data.games) {
+for (const g of check.games) {
+  if (!fs.existsSync(g.exePath)) console.warn('路径不存在', g.name, g.exePath);
   if (g.cover && !fs.existsSync(path.join('data/covers', g.cover))) console.warn('封面缺失', g.name);
 }
 ```
 
-最后让用户**重启启动器**，确认新游戏出现在列表里、封面能显示、点「启动」能跑起来。
+最后让用户**重启启动器**，确认新游戏出现、封面正常、点「启动」能跑。
 
 ---
 
-## 4. 边界与禁忌
+## 5. 游戏信息从哪来（VNDB）
 
-- ❌ 不要改任何 `settings.lock*`（启动密码）字段，密码逻辑有内置兜底，改坏了用户会被锁在外面
+界面上的「按名称自动匹配」背后调的是 VNDB，**一次会拿到 5 样东西**：
+
+| 写入字段 | 来源 | 备注 |
+|---|---|---|
+| `cover` | `image.url` | 竖版封面，下载到 `data/covers/<id>.<ext>` |
+| `originalName` | `titles` 里的日文标题 | 列表里优先显示原名 |
+| `developer` | `developers[].name` | 多个用 ` / ` 连接 |
+| `released` | `released` | `YYYY-MM-DD` |
+| `vndbId` | `id` | 如 `v17`，留着以后重新匹配 |
+
+**`engine` 不在其中**——VNDB 不提供，界面也没有输入框，想填只能在 JSON 里手写。
+留空完全不影响启动和计时，不必强求。
+
+### 5.1 手工查 VNDB（要自己写数据时）
+
+```bash
+curl -s https://api.vndb.org/kana/vn \
+  -H "Content-Type: application/json" \
+  -H "User-Agent: zcyGalLauncher/1.0 (local app)" \
+  -d '{"filters":["search","=","千恋万花"],"fields":"id,title,titles.title,image.url,released,developers.name","results":3}'
+```
+
+- 命中判断：`title` 或 `titles[].title` 与用户给的名称一致，再对一下 `released` 年份
+- 封面取 `image.url`，下载时带 `Referer: https://vndb.org/`
+- 取不到（网络不通、VNDB 没收录）就退回「本地图片 / 不设封面」，**不要让导入卡住**
+
+### 5.2 封面要求
+
+- 格式：`jpg / jpeg / png / webp`
+- 卡片是 `object-fit: cover`（填满+裁切），**竖版 2:3 最合适**，横版长图上下会被切
+- 分辨率 600×900 以上够用
+- 不要用搜索引擎随手抓的图：容易失效，版权也不干净
+
+---
+
+## 6. 边界与禁忌
+
+- ❌ 不要改 `settings.lock*`（启动密码）相关字段
 - ❌ 不要删除不认识的字段——可能是新版本加的
-- ❌ 不要改已有游戏的 `id`（会把游玩记录、封面全断掉）
-- ❌ 不要在启动器运行时写文件
-- ❌ 不要重排或压缩整个 JSON（会丢失可读性，也更容易改错）
-- ✅ 批量操作前一定先备份 `library.json`
+- ❌ 不要改已有游戏的 `id`（游玩记录和封面全会断掉）
+- ❌ 不要在启动器运行时写文件（没有热重载，写了也会被覆盖）
+- ❌ 不要重排或压缩整个 JSON（丢失可读性，也更容易改错）
+- ✅ 批量操作前先备份 `library.json`
 
 ---
 
-## 5. 常见问题
+## 7. 常见问题
 
 | 现象 | 多半是 |
 |---|---|
-| 添加后列表没出现 | JSON 语法错 / 没重启启动器 / `games` 数组没写回 |
-| 封面不显示 | `cover` 与 `covers/` 里的文件名不一致，或 `coverVersion` 没更新 |
-| 封面显示旧图 | 同上，`coverVersion` 是缓存键 |
+| 导入后列表没出现 | JSON 语法错 / 没重启启动器 / `games` 没写回 |
+| 封面不显示 | `cover` 与 `covers/` 里文件名不一致，或 `coverVersion` 没更新 |
+| 封面显示旧图 | 同上，`coverVersion` 是缓存键，换图必须改 |
 | 启动后不计时 | `trackMode` 不对，改成 `folder` 或 `process` 再试 |
-| 一启动就提示找不到游戏 | `exePath` 写错（常见是斜杠方向、漏了目录层级） |
+| 启动提示找不到游戏 | `exePath` 写错（斜杠方向、漏目录层级、盘符大小写都可能导致） |
+| 脚本拒绝执行 | 启动器还开着，让用户托盘右键 → 退出 |
 
 ---
 
-## 6. 快速自检清单
+## 8. 收尾自检清单
 
 ```
-[ ] 启动器已退出
+[ ] 启动器已退出（脚本会自动检查）
 [ ] library.json 已备份
-[ ] 新增对象字段齐全（对照 1.1）
+[ ] 字段齐全（对照 1.1），没有多删少补
 [ ] id 是 g_ + 12 位小写 hex 且不重复
 [ ] exePath 真实存在
 [ ] 封面文件名 = <id>.<ext>，cover 字段一致，coverVersion 已更新
 [ ] JSON.parse 通过
-[ ] 重启后界面能看到、能启动
+[ ] 重启后界面能看到、封面正常、点「启动」能起
 ```

@@ -15,9 +15,11 @@ Electron + 原生 JavaScript（主进程 / 渲染进程都是 CommonJS，无框�
 ## 怎么用
 
 - **人看**：[使用说明.txt](使用说明.txt) —— 添加游戏、选封面、计时规则、截图、通关分级、常见问题
-- **AI 助手看**：[AGENTS.md](AGENTS.md) —— 数据结构、封面规范、批量导入流程与校验清单。
+- **AI 助手看**：[AGENTS.md](AGENTS.md) —— 数据结构、封面规范、三种导入方式与校验清单。
   把这个仓库丢给 Claude Code / Cursor / WorkBuddy 之类的工具，让它读这份文件就能帮你导游戏、
   换封面、检查数据有没有写坏
+- **批量导入**：`node tools/import-games.js --list games.json --data <数据目录>`，
+  清单只有 `name` 和 `exePath` 是必填，脚本会自动备份、去重、校验
 
 ## 目录结构
 
@@ -27,6 +29,7 @@ app/
   preload.js  contextIsolation 下的 IPC 白名单
   renderer/   界面：原生 JS + CSS + HTML，无构建
 assets/       应用图标（ico / png）
+tools/        批量导入脚本（import-games.js）
 使用说明.txt   面向使用者的功能说明
 AGENTS.md     面向 AI 助手的操作指南（导入游戏 / 封面 / 数据校验）
 CLAUDE.md     指向 AGENTS.md 的入口
