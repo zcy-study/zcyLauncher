@@ -23,6 +23,15 @@
 - `使用说明.txt` 新增「游戏信息从哪来」：说明原名/开发商/发售日来自 VNDB 匹配，
   引擎不会自动填、留空不影响使用；离线也能正常导入
 
+## [未发布]
+
+### 新增
+
+- 支持 `npm start` 启动：`app/package.json` 增加 `scripts.start` 与 `electron` 开发依赖，
+  clone 后 `npm i && npm start` 就能跑，不用手动准备 `runtime/`
+- README「本地运行」重写：解释「为什么 clone 下来没有 exe」，给出两条启动路径
+  （npm start / 手动放运行时）与最低 Electron 版本要求
+
 ## [1.7.2] - 2026-12-08
 
 ### 文档

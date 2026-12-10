@@ -5,7 +5,13 @@
   "private": true,
   "description": "本地 galgame 库启动器：展示、启动、记录时长",
   "main": "main/index.js",
+  "scripts": {
+    "start": "electron ."
+  },
   "dependencies": {
     "uiohook-napi": "^1.5.4"
+  },
+  "devDependencies": {
+    "electron": "45.2.1"
   }
 }

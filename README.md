@@ -61,13 +61,34 @@ CLAUDE.md     指向 AGENTS.md 的入口
 
 ## 本地运行
 
-仓库里**不包含运行时**（`runtime/` 是 357MB 的 Electron 二进制）。要跑起来：
+**clone 下来没有 exe 是正常的。** `runtime/` 是 357MB 的 Electron 二进制，被 `.gitignore` 排除了；
+仓库里只有程序源码（`app/`），exe 只是用来跑这些源码的「浏览器内核」。
 
-1. 安装 `app` 的依赖：`cd app && npm install`
-2. 把 Electron 运行时放到 `runtime/`，可执行文件名 `zcyGal.exe`
-3. 双击 `runtime/zcyGal.exe`（它默认加载同级的 `app/` 目录）
+两种启动方式，选一种：
 
-`data/` 也不在仓库内，首次运行会自动创建。
+### 方式一：`npm start`（有 Node，改代码时推荐）
+
+```bash
+cd app
+npm install
+npm start
+```
+
+`npm install` 会把 Electron 45.2.1 一并装上（约 100MB），`npm start` 直接拉起窗口。
+数据默认落在仓库的 `data/`（首次运行自动创建），改完代码重启窗口即可生效。
+
+> 如果卡在下载 Electron 报 `fetch failed`，通常是挂了加速器或公司代理——先关掉再装，
+> 或改用方式二。
+
+### 方式二：手动放运行时（没有 Node 也行）
+
+1. 从 https://github.com/electron/electron/releases 下载 `electron-v45.2.1-win32-x64.zip`
+2. 解压到 `runtime/`，把 `electron.exe` 改名成 `zcyGal.exe`
+3. 双击 `runtime/zcyGal.exe`，它会自动加载同级的 `app/` 目录
+
+Electron 别低于 **22**（`net.fetch` 从这个版本才有；再低也能启动，但挂代理时检查更新会失败）。
+
+`uiohook-napi` 是可选依赖（鼠标侧键截图），没装就自动降级成只用键盘快捷键，不影响启动。
 
 ## 平台
 
