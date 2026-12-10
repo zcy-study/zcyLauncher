@@ -66,10 +66,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-runtime.ps1
   中文直接语法报错（`字符串缺少终止符`）。改脚本之前先确认 BOM 还在
 - 跑完用 1.4.1 的三条（版本 / 体积 / 哈希）自证结果
 
-做完之后再告诉用户「运行时长这样」，日常启动让他双击 `启动.bat` 就行：
-那个批处理会 `set ELECTRON_RUN_AS_NODE=`，再
-`start "" "runtime\zcyGal.exe" "%~dp0app" %*`（**末尾 app 路径不能省**，否则打开的是
-Electron 欢迎页）。
+**交付时就这么跟用户说**（别让他去点 exe）：
+
+> 运行时好了：`runtime\zcyGal.exe`，Electron 45.2.1，238MB，SHA256 `32e357fc…`。
+> 以后启动请**双击仓库根目录的 `启动.bat`**。
+> `runtime\zcyGal.exe` 不用点——它只是 Electron 内核，不带参数跑会蹦出 Electron 的欢迎页，
+> 看着像另一个软件，其实不是坏了。
+
+日常启动走的是 `启动.bat`：它先 `set ELECTRON_RUN_AS_NODE=`，再
+`start "" "runtime\zcyGal.exe" "%~dp0app" %*`（**末尾 app 路径不能省**，
+否则打开的就是 Electron 欢迎页）。
 
 ### 1.3 用 `npm start` 跑（有 Node、改代码时）
 
@@ -130,6 +136,13 @@ Get-Content runtime\version          # → 45.2.1
 
 - ❌ **不能只拷贝一个 exe**：缺了同目录的 dll / `resources/` / `locales/`，
   双击会直接报错或闪退。要拷就拷整个 `runtime/`（357MB）
+- ❌ **别把 exe 挪到仓库根目录、也别改名**：它必须留在 `runtime/` 里，和那堆 dll / pak 作伴。
+  「看上去像个独立软件」不代表它能独立跑
+- ❌ **别为了让它能双击就魔改结构**（把 `app` 复制进 `runtime/resources/`、改 `resources/app`、
+  重新打包 asar 之类）：那样就和作者本地那份不一致了，以后 `git pull` 还会互相打架。
+  正确做法永远是「双击 `启动.bat`」
+- ⚠️ **不能靠外观判断对不对**：这就是官方 `electron.exe` 换了个名，文件图标仍然是 Electron 的
+  原子标。要判断是否一致，看 1.4.1 的三条（`runtime/version`、字节数、SHA256），不要看图标长什么样
 - ❌ **`zcyGal.exe --version` 不可靠**：环境里带着 `ELECTRON_RUN_AS_NODE=1` 时它退化成 Node，
   会打印 `v24.22.1`（Node 版本）而不是 `v45.2.1`。查版本看 `runtime/version` 文件更稳
 - ⚠️ **版本号别乱改**：exe 的版本由下载的 Electron 决定，改文件名不影响版本；

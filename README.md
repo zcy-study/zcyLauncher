@@ -111,6 +111,9 @@ npm start
 > ⚠️ 别直接双击 `runtime\zcyGal.exe`：Electron 只会在自己的 `resources\` 里找应用，
 > 找不到就显示它自带的欢迎页，不会去加载同级的 `app/`。命令行的话要显式给路径：
 > `runtime\zcyGal.exe "E:\gal\zcyGal启动器\app"`
+>
+> 也正因为这个 exe 就是官方 Electron 改名的，**它的文件图标是 Electron 的原子标**，
+> 带 `Electron` 字样——别靠外观判断对不对，用上面的「版本 / 体积 / 哈希」核对。
 
 Electron 别低于 **22**（`net.fetch` 从这个版本才有；再低也能启动，但挂代理时检查更新会失败）。
 
