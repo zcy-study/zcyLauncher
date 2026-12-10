@@ -27,22 +27,30 @@
   `resources\` 里找应用，裸跑 exe 不会去加载同级的 `app/`。批处理改为
   `start "" "runtime\zcyGal.exe" "%~dp0app" %*`，把 app 目录当参数传进去；
   README 与 AGENTS 里「双击 exe 会自动加载 app」的错误说法一并订正
+- **`setup-runtime.ps1` 提前退出，导致 `npm start` 永远修不好**：原逻辑在 `runtime\zcyGal.exe`
+  存在时直接 `exit 0`，而建 `node_modules/electron/dist` junction 的代码在后面，永远执行不到。
+  现在把 junction 补成函数，「已就绪」和「刚装好」两条路径都会调用；重跑脚本即可修复
+  `Electron failed to install correctly`
+- **`ELECTRON_RUN_AS_NODE` 为空字符串也会让 Electron 退化成 Node**（它判定的是「变量存在」而非值）：
+  主进程加了保护，现在会直接说明原因，而不是抛
+  `Cannot read properties of undefined (reading 'getAppPath')`
+- **设置页「鼠标侧键」在未装 `uiohook-napi` 时静默无效**：现在先查 `shot:status`，
+  不可用时置灰并注明「未检测到 uiohook-napi，仅支持键盘快捷键」
+- `setup-runtime.ps1` 下载后不做任何校验：现在 zip 小于 100MB 直接判为半包，
+  解压出的 `electron.exe` 还必须等于 249,788,928 字节，不符就清临时文件并提示换源重试
 - `启动.bat` 开头清掉 `ELECTRON_RUN_AS_NODE`：某些 IDE / Agent 的内置终端会带这个变量，
   Electron 会退化成纯 Node 去跑主进程，进程不到 1 秒退出且零输出
 - 文档里的下载体积写错了：实际 zip 约 158MB（不是 110MB），解压后 `runtime/` 约 357MB（exe 238MB）
 - 在设置页滑到底部后切到别的页面，页面仍停在最下方：现在每个视图各自记住滚动位置，
   切换时还原（首次进入从顶部开始）
 
-### 调整
-
-- `setup-runtime.ps1` 准备完运行时后，如果 `app/node_modules/electron` 存在但二进制缺失，
-  会把它的 `dist` 做成指向 `runtime/` 的 junction 并写好 `path.txt`，
-  这样 `npm start` 复用同一份运行时，不必再下 158MB
-
 ### 文档
 
-- `AGENTS.md` 1.2 增加「部署完的交付清单」四步：报 exe 位置（在 `runtime/`，不是仓库根）→ 报校验 →
-  说明用 `启动.bat` 启动 → **询问是否要创建桌面快捷方式**，同意就跑 `brand-exe.ps1 -Desktop`
+- `AGENTS.md` 1.2 增加「部署完的交付清单」五步：准备运行时 → `cd app && npm install`（侧键截图要用）
+  → 报 exe 位置（在 `runtime/`，不是仓库根）→ 报校验 → 说明用 `启动.bat` 启动并
+  **询问是否创建桌面快捷方式**（同意就跑 `brand-exe.ps1 -Desktop`）
+- 顺带修正文档与代码不一致处：`ELECTRON_RUN_AS_NODE` **空值也生效**、重跑 `setup-runtime.ps1`
+  确实会补 npm 侧 junction、脚本已有下载完整性校验
 - `AGENTS.md` 新增 1.4.2「品牌化」：脚本用法与实测数据（ProductName / FileVersion / 体积 / 新哈希），
   并明确两条硬规则——品牌化的 exe 仍留在 `runtime/`（单拷出去会报 ICU 数据缺失），
   品牌化后哈希变化使 1.4.1 的三点核对失效

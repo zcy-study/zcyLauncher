@@ -1,6 +1,27 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, desktopCapturer, screen, net } = require('electron');
+// ELECTRON_RUN_AS_NODE 只要“存在”就会生效（哪怕值是空字符串），Electron 会退化成纯 Node：
+// require('electron') 要么抛「Electron failed to install correctly」，要么返回个路径字符串，
+// 后面 app.getAppPath() 就崩成「reading 'getAppPath'」。那种报错看着像源码 bug，
+// 实际只是环境变量，这里统一说人话。
+let electronMod = null;
+try {
+  electronMod = require('electron');
+} catch (err) {
+  console.error('[zcyGal] 加载 Electron 失败：' + (err && err.message));
+  console.error('          如果是从带 ELECTRON_RUN_AS_NODE 的终端启动的，先清掉它再试；');
+  console.error('          否则检查 app/node_modules/electron 是否完整（可跑 setup-runtime.ps1）。');
+  process.exit(1);
+}
+
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, desktopCapturer, screen, net } = electronMod || {};
+
+if (!app) {
+  console.error('[zcyGal] Electron 没有以 app 模式启动：环境变量 ELECTRON_RUN_AS_NODE 被设置了（值为空也算）。');
+  console.error('          清掉再启动，例如：env -u ELECTRON_RUN_AS_NODE ./runtime/zcyGal.exe app');
+  process.exit(1);
+}
+
 const path = require('path');
 const fs = require('fs');
 const { spawn, execFile } = require('child_process');

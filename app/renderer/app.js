@@ -2580,6 +2580,31 @@ function bindPwdManager() {
   });
 }
 
+/**
+ * 鼠标侧键监听依赖可选模块 uiohook-napi。没装时主进程会静默降级，
+ * 但界面不能让用户以为选了就能用——这里查一次状态，不可用就置灰并说明。
+ */
+let mouseHookChecked = false;
+async function syncMouseHookState() {
+  if (mouseHookChecked) return;
+  mouseHookChecked = true;
+  try {
+    const st = await window.api.shotStatus();
+    if (!st || st.mouse !== false) return;
+    const sel = $('#setShotMouse');
+    if (!sel) return;
+    sel.disabled = true;
+    sel.title = '未安装 uiohook-napi，侧键截图不可用';
+    const row = sel.closest('.shot-row');
+    if (row && !row.querySelector('.mousehook-hint')) {
+      const tip = document.createElement('div');
+      tip.className = 'field-hint mousehook-hint';
+      tip.textContent = '未检测到 uiohook-napi，鼠标侧键不可用，只能用键盘快捷键（在 app 目录跑一次 npm install 即可启用）。';
+      row.appendChild(tip);
+    }
+  } catch (_) { /* 拿不到状态就维持原样 */ }
+}
+
 function renderSettings() {
   $('#setTrackMode').value = state.settings.defaultTrackMode || 'folder';
   $('#setDelay').value = state.settings.defaultInitialDelay || 6000;
@@ -2594,6 +2619,7 @@ function renderSettings() {
   $('#setTrayNotice').checked = state.settings.trayNotice !== false;
   $('#setShot').checked = !!state.settings.screenshotEnabled;
   $('#setShotMouse').value = state.settings.screenshotMouse || 'x1';
+  syncMouseHookState();
   if (document.activeElement !== $('#setShotKey')) {
     $('#setShotKey').value = state.settings.screenshotKey || 'F9';
   }
@@ -3055,6 +3081,7 @@ window.__shotView = (v) => {
     if (g) openDetail(g.id);
     return;
   }
+
 
 
 

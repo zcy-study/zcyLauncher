@@ -66,16 +66,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-runtime.ps1
   中文直接语法报错（`字符串缺少终止符`）。改脚本之前先确认 BOM 还在
 - 跑完用 1.4.1 的三条（版本 / 体积 / 哈希）自证结果
 
-**部署完的交付清单（四步，都要做）**
+**部署完的交付清单（五步，都要做）**
 
-1. **报位置**：明确告诉用户 exe 在哪 —— `<仓库>\runtime\zcyGal.exe`，不是仓库根目录
-2. **报校验**：版本（`runtime/version`）、体积、品牌信息（若跑过 1.4.2）
-3. **说明启动方式**：双击仓库根的 `启动.bat`；**别让他去点 exe**
-4. **问一句要不要桌面快捷方式**，同意就跑 `brand-exe.ps1 -Desktop`（见 1.4.2）
+1. **准备运行时**：缺就自己跑 `setup-runtime.ps1`（见 1.2）
+2. **装 npm 依赖**：`cd app && npm install`（装 `uiohook-napi`，鼠标侧键截图要用；
+   装了 electron 的话脚本会把它的 `dist` 指到 `runtime/`，不重复下 158MB）
+3. **报位置**：明确告诉用户 exe 在哪 —— `<仓库>\runtime\zcyGal.exe`，不是仓库根目录
+4. **报校验**：版本（`runtime/version`）、体积、品牌信息（若跑过 1.4.2）
+5. **说明启动方式 + 问快捷方式**：双击 `启动.bat`；**别让他去点 exe**；问一句要不要桌面快捷方式
 
 照着说就行：
 
 > 运行时好了，位置在 `<仓库>\runtime\zcyGal.exe`（Electron 45.2.1，238MB）。
+> 依赖也装好了：鼠标侧键截图可用。
 > 以后启动请**双击仓库根目录的 `启动.bat`**。
 > `runtime\zcyGal.exe` 不用点——它只是 Electron 内核，不带参数跑会蹦出 Electron 的欢迎页，
 > 看着像另一个软件，其实不是坏了。
@@ -90,6 +93,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\brand-exe.ps1 -Desktop
 
 （只建仓库根的就用 `-Shortcut`，两个都要就一起加。脚本会打印生成的 `.lnk` 路径；
 如果系统拦了 COM，它会给出「右键 exe → 发送到桌面快捷方式，再在目标末尾补 app 路径」的手工做法。）
+
+**依赖没装也别慌**：界面会自动把「鼠标侧键」置灰并注明「未检测到 uiohook-napi…」，
+不会让用户以为选了却没反应。补跑 `cd app && npm install` 再重启即可。
 
 日常启动走的是 `启动.bat`：它先 `set ELECTRON_RUN_AS_NODE=`，再
 `start "" "runtime\zcyGal.exe" "%~dp0app" %*`（**末尾 app 路径不能省**，
@@ -201,7 +207,7 @@ sha256          = c828153c…        （变了，正常）
   正确做法永远是「双击 `启动.bat`」
 - ⚠️ **不能靠外观判断对不对**：这就是官方 `electron.exe` 换了个名，文件图标仍然是 Electron 的
   原子标。要判断是否一致，看 1.4.1 的三条（`runtime/version`、字节数、SHA256），不要看图标长什么样
-- ❌ **`zcyGal.exe --version` 不可靠**：环境里带着 `ELECTRON_RUN_AS_NODE=1` 时它退化成 Node，
+- ❌ **`zcyGal.exe --version` 不可靠**：环境里带着 `ELECTRON_RUN_AS_NODE`（**值为空也算**）时它退化成 Node，
   会打印 `v24.22.1`（Node 版本）而不是 `v45.2.1`。查版本看 `runtime/version` 文件更稳
 - ⚠️ **版本号别乱改**：exe 的版本由下载的 Electron 决定，改文件名不影响版本；
   想换版本就整目录换一份新的
@@ -221,7 +227,7 @@ sha256          = c828153c…        （变了，正常）
 | 看到什么 | 说明 |
 |---|---|
 | 窗口标题是 `Electron`、内容是官方欢迎页、仓库里没生成 `data/` | 启动时**没传 app 路径**（裸跑 exe），回去看 1.2 / 1.4 |
-| 进程启动不到 1 秒就退出、没有任何输出 | 环境里带着 `ELECTRON_RUN_AS_NODE=1`，先 `set ELECTRON_RUN_AS_NODE=` 再启动 |
+| 进程秒退零输出，或报 `Cannot read properties of undefined (reading 'getAppPath')` | 环境里带着 `ELECTRON_RUN_AS_NODE`（**空值也生效**）：bash 用 `env -u ELECTRON_RUN_AS_NODE ...`，cmd 用 `set ELECTRON_RUN_AS_NODE=` |
 
 ### 1.6 运行时的目录约定
 
@@ -544,10 +550,10 @@ curl -s https://api.vndb.org/kana/vn \
 | 现象 | 多半是 |
 |---|---|
 | 窗口是 Electron 欢迎页、没有 `data/` | 启动时没传 app 路径（裸跑 exe），见 1.2 / 1.4 |
-| 进程秒退、零输出 | 环境带 `ELECTRON_RUN_AS_NODE=1`，先清掉再启动 |
+| 进程秒退零输出 / 报 `reading 'getAppPath'` | 环境带 `ELECTRON_RUN_AS_NODE`（空值也算），先真正删掉这个变量再启动 |
 | 双击 `启动.bat` 一闪而过 | PowerShell 被策略拦 / 下载失败；改用手动方式（1.4） |
 | `启动.bat` 报 `字符串缺少终止符` | `setup-runtime.ps1` 的 UTF-8 BOM 丢了 |
-| `npm start` 报 `Electron failed to install correctly` | 二进制没下下来；跑一次 `setup-runtime.ps1` 会把 npm 侧指到 `runtime/` |
+| `npm start` 报 `Electron failed to install correctly` | 二进制没下下来；重跑 `setup-runtime.ps1` —— **即使 `runtime\zcyGal.exe` 已存在，它也会补一个 dist junction 指向 `runtime/`** |
 | 窗口打开但一片空白 | 渲染进程脚本报错，看 `data/launcher.log` 与开发者工具 |
 | 导入后列表没出现 | JSON 语法错 / 没重启启动器 / `games` 没写回 |
 | 封面不显示 | `cover` 与 `covers/` 里文件名不一致，或 `coverVersion` 没更新 |
