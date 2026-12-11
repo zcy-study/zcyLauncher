@@ -7,7 +7,7 @@
 ### 新增
 
 - `tools/brand-exe.ps1`：给 `runtime\zcyGal.exe` 注入图标与版本信息（rcedit），
-  属性里显示「zcyGal 启动器 / 1.7.2」，自动备份原文件，支持 `-Restore` 还原、
+  属性里的产品名与版本号取自 `app/package.json`；自动备份原文件，支持 `-Restore` 还原、
   `-Shortcut` 建仓库根快捷方式、`-Desktop` 建桌面快捷方式
 - `tools/import-games.js`：批量导入脚本，零依赖。读一份 `games.json` 清单就能把游戏连同封面
   一次性写进 `library.json`；自动备份、按 exePath 去重、检测启动器是否在跑、写完复查
