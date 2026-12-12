@@ -181,9 +181,9 @@ body:not(.layout-hero) .ico-grid { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(40px, 6vw, 150px);
+  gap: clamp(56px, 10vw, 240px);
   /* 左边有侧栏托着，右侧多留一点，免得窄屏时海报贴着窗口边 */
-  padding: 32px clamp(40px, 4vw, 88px) 32px clamp(24px, 3.5vw, 56px);
+  padding: 32px clamp(20px, 2.5vw, 56px) 32px clamp(16px, 2vw, 40px);
 }
 
 /* 注意：详情页也用了 .hero-info / h1 / .hero-sub，这里必须限定在 .hero-stage 内，
@@ -235,7 +235,7 @@ body:not(.layout-hero) .ico-grid { display: none; }
   position: relative;
   flex: 0 1 auto;
   min-width: 0;
-  height: min(82vh, calc(100% - 64px), 840px);
+  height: min(86vh, calc(100% - 56px), 880px);
   max-width: 46vw;
   aspect-ratio: 2 / 3;
   border-radius: 16px;
