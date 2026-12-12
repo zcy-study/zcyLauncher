@@ -181,15 +181,18 @@ body:not(.layout-hero) .ico-grid { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(20px, 3.5vw, 80px);
+  gap: clamp(20px, 2vw, 44px);
   /* 左边有侧栏托着，右侧多留一点，免得窄屏时海报贴着窗口边 */
-  padding: 32px clamp(64px, 8vw, 140px) 32px clamp(24px, 3.5vw, 56px);
+  padding: 32px clamp(40px, 4vw, 88px) 32px clamp(24px, 3.5vw, 56px);
 }
 
-.hero-info {
-  flex: 1 1 auto;
+/* 注意：详情页也用了 .hero-info / h1 / .hero-sub，这里必须限定在 .hero-stage 内，
+   否则会被后面的同名规则覆盖（表现为文字块被拉宽、标题字号不对） */
+.hero-stage .hero-info {
+  flex: 0 0 auto;
+  width: max-content;
   min-width: 0;
-  max-width: min(620px, 46vw);
+  max-width: min(420px, 38vw);
 }
 
 .hero-kicker {
@@ -200,7 +203,7 @@ body:not(.layout-hero) .ico-grid { display: none; }
   text-transform: uppercase;
 }
 
-.hero-info h1 {
+.hero-stage .hero-info h1 {
   font-size: clamp(24px, 2.6vw, 46px);
   line-height: 1.2;
   font-weight: 500;
@@ -209,7 +212,7 @@ body:not(.layout-hero) .ico-grid { display: none; }
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6);
 }
 
-.hero-sub { font-size: 14px; color: rgba(255, 255, 255, 0.62); }
+.hero-stage .hero-sub { font-size: 14px; color: rgba(255, 255, 255, 0.62); }
 
 .hero-meta {
   display: flex;
@@ -232,7 +235,7 @@ body:not(.layout-hero) .ico-grid { display: none; }
   position: relative;
   flex: 0 1 auto;
   min-width: 0;
-  height: min(80vh, calc(100% - 64px), 780px);
+  height: min(82vh, calc(100% - 64px), 840px);
   max-width: 46vw;
   aspect-ratio: 2 / 3;
   border-radius: 16px;
