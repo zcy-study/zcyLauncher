@@ -1028,6 +1028,9 @@ function runScreenshotMode() {
 
 /* ---------------- 生命周期 ---------------- */
 
+// 注意：命令行工具的调用必须把 app 目录放在最前面，
+// 例如 runtime\zcyGal.exe <仓库>\app --cropimg in.png out.png 0,0,100,100 1
+// 否则 Electron 会把第一个非开关参数当成应用入口（把 png 当模块加载 → ERR_UNKNOWN_FILE_EXTENSION）。
 const CLI_FLAGS = ['--mkshortcut', '--readshortcut', '--mkicon', '--mkavatar', '--cropimg', '--testclock', '--shot'];
 const isCli = CLI_FLAGS.some((flag) => process.argv.includes(flag));
 
