@@ -3137,6 +3137,7 @@ window.__shotView = (v) => {
 
 
 
+
   if (v === 'shotgal') {
     (async () => {
       const r = await window.api.shotGames();
