@@ -713,13 +713,14 @@ function closeCenterNotice() {
 }
 
 /** 在屏幕正中弹一个不吃焦点、不挡鼠标的浮层，ms 毫秒后自动消失 */
-function showCenterNotice(text, ms) {
+function showCenterNotice(text, sub, ms) {
   if (app.isQuitting) return;
+  if (typeof sub === 'number') { ms = sub; sub = ''; }
   closeCenterNotice();
   const display = screen.getPrimaryDisplay();
   const b = display.bounds;
-  const w = 760;
-  const h = 140;
+  const w = 1120;
+  const h = sub ? 200 : 150;
   centerNoticeWin = new BrowserWindow({
     width: w,
     height: h,
@@ -743,19 +744,23 @@ function showCenterNotice(text, ms) {
   try { centerNoticeWin.setIgnoreMouseEvents(true); } catch (_) { /* ignore */ }
   try { centerNoticeWin.setFocusable(false); } catch (_) { /* ignore */ }
 
+  const subLine = sub ? `<div class="sub">${sub}</div>` : '';
   const html = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;background:transparent;overflow:hidden}
 .wrap{height:100%;display:flex;align-items:center;justify-content:center;
   font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif}
 .box{background:rgba(16,16,18,.9);border:1px solid rgba(232,179,76,.5);
-  color:#f2e5c6;padding:20px 34px;border-radius:18px;font-size:21px;letter-spacing:.4px;
-  box-shadow:0 16px 48px rgba(0,0,0,.55);display:flex;gap:14px;align-items:center;
-  animation:fade .2s ease-out both}
+  color:#f2e5c6;padding:20px 32px;border-radius:18px;max-width:1040px;
+  box-shadow:0 16px 48px rgba(0,0,0,.55);animation:fade .2s ease-out both}
+.row{display:flex;gap:14px;align-items:flex-start}
 .dot{width:10px;height:10px;border-radius:50%;background:#e8b34c;box-shadow:0 0 14px #e8b34c;
-  animation:pulse 1.05s ease-in-out infinite}
+  animation:pulse 1.05s ease-in-out infinite;flex:0 0 auto;margin-top:9px}
+.main{font-size:19px;line-height:1.5;letter-spacing:.3px}
+.sub{margin-top:10px;padding-top:9px;border-top:1px solid rgba(232,179,76,.18);
+  font-size:13.5px;line-height:1.5;letter-spacing:.2px;color:rgba(242,229,198,.62);text-align:center}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes pulse{0%,100%{opacity:.3}50%{opacity:1}}
-</style><div class="wrap"><div class="box"><span class="dot"></span><span>${text}</span></div></div>`;
+</style><div class="wrap"><div class="box"><div class="row"><span class="dot"></span><span class="main">${text}</span></div>${subLine}</div></div>`;
 
   centerNoticeWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   centerNoticeWin.once('ready-to-show', () => {
@@ -792,7 +797,13 @@ handle('game:launch', (id) => {
     // 超分提示要“点下就出现”，所以放在最前面，不等探测
     const upOn = store.settings.upscaleEnabled !== false
       && String(game.upscale || '').toLowerCase() !== 'off';
-    if (upOn) showCenterNotice('已开启超分 · 正在识别游戏窗口 · 约 3 秒后自动铺满 4K', 6000);
+    if (upOn) {
+      showCenterNotice(
+        '已开启超分 · 正在识别游戏窗口 · 首次启动游戏耗时可能更长 · 后续启动约 3 秒后自动超分至 4K',
+        '（期间弹出 Magpie 窗口为正常现象，马上会自动隐藏至托盘）',
+        8000
+      );
+    }
     if (store.settings.launchClock) launchClock();
     // 超分：异步做，不挡游戏启动（整套流程见 main/upscale.js）
     upscale.onLaunch(game, res.pid, {
@@ -1307,9 +1318,12 @@ function handleCli() {
 
   const ntIdx = process.argv.indexOf('--notice-test');
   if (ntIdx >= 0) {
-    const text = process.argv[ntIdx + 1] || '已开启超分 · 正在识别游戏窗口 · 约 3 秒后自动铺满 4K';
-    const ms = Number(process.argv[ntIdx + 2] || 5000);
-    showCenterNotice(text, ms);
+    const text = process.argv[ntIdx + 1] || '已开启超分 · 正在识别游戏窗口 · 首次启动游戏耗时可能更长 · 后续启动约 3 秒后自动超分至 4K';
+    const sub = process.argv[ntIdx + 2] && !/^\d+$/.test(process.argv[ntIdx + 2])
+      ? process.argv[ntIdx + 2]
+      : '（期间弹出 Magpie 窗口为正常现象，马上会自动隐藏至托盘）';
+    const ms = Number(process.argv[ntIdx + 3] || 6000);
+    showCenterNotice(text, sub, ms);
     console.log('[notice-test] 已显示，' + ms + 'ms 后退出：' + text);
     setTimeout(() => { app.isQuitting = true; app.quit(); }, ms + 400);
     return true;
