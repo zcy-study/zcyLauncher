@@ -519,13 +519,16 @@ function applyLayout() {
   el.strip.classList.toggle('hidden', !heroMode);
   $('#view-stats').classList.toggle('hidden', view !== 'stats');
   $('#view-settings').classList.toggle('hidden', view !== 'settings');
+  const advView = $('#view-advanced');
+  if (advView) advView.classList.toggle('hidden', view !== 'advanced');
   $('#view-shots').classList.toggle('hidden', view !== 'shots');
   if (el.cleared) el.cleared.classList.toggle('hidden', view !== 'cleared');
 
   el.pageTitle.textContent = isLib ? '游戏库'
     : view === 'stats' ? '统计'
     : view === 'shots' ? '截图'
-    : view === 'cleared' ? '通关' : '设置';
+    : view === 'cleared' ? '通关'
+    : view === 'advanced' ? '高级' : '设置';
   $('#btnAdd').classList.toggle('hidden', !isLib);
   $('#btnLayout').classList.toggle('hidden', !isLib);
   el.search.closest('.search').classList.toggle('hidden', !isLib || heroMode);

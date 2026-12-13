@@ -46,6 +46,14 @@
         </svg>
         <span>设置</span>
       </button>
+      <button class="nav-item" data-view="advanced">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 7h6" /><path d="M14 7h6" /><circle cx="12" cy="7" r="2.1" />
+          <path d="M4 12h10" /><path d="M18 12h2" /><circle cx="16" cy="12" r="2.1" />
+          <path d="M4 17h3" /><path d="M11 17h9" /><circle cx="9" cy="17" r="2.1" />
+        </svg>
+        <span>高级</span>
+      </button>
     </nav>
     <div class="sidebar-bottom">
       <button class="nav-item nav-github" id="navGithub" type="button"
@@ -168,6 +176,16 @@
 
       <section class="view hidden" id="view-cleared"></section>
 
+      <section class="view hidden" id="view-advanced">
+        <div class="panel">
+          <div class="panel-head"><h3>高级</h3></div>
+          <div class="field">
+            <div class="field-control">
+              <p class="field-hint">这里是高级设置入口，内容待补充。</p>
+            </div>
+          </div>
+        </div>
+      </section>
       <section class="view hidden" id="view-settings">
         <div class="panel">
           <div class="panel-head"><h3>启动与计时</h3></div>
