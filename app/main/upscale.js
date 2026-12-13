@@ -371,6 +371,37 @@ function alignScalingWindow() {
   return runProbe(['-AlignScaling']);
 }
 
+/** 把游戏客户区改成指定尺寸（用于整数倍数吸附） */
+function resizeClient(pid, w, h) {
+  return runProbe(['-TargetPid', String(pid), '-ResizeW', String(w), '-ResizeH', String(h)]);
+}
+
+/**
+ * 把源窗口吸到「屏幕 ÷ 整数倍」的标准 16:9 尺寸：
+ *   3840 → 1920(2x) / 1280(3x) / 960(4x)
+ * 只在不改变太多时做（±400px 内），失败就用原尺寸。
+ */
+function snapToInteger(pid, clientW, screenW) {
+  const cands = [
+    { w: 1920, h: 1080, factor: 2 },
+    { w: 1280, h: 720, factor: 3 },
+    { w: 960, h: 540, factor: 4 }
+  ].filter((c) => Math.abs(screenW - c.w * c.factor) <= 2);
+  if (!cands.length) return { ok: false, error: '没有可用的整数倍尺寸' };
+  let best = null;
+  for (const c of cands) {
+    const d = Math.abs(c.w - clientW);
+    if (d <= 400 && (!best || d < best.d)) best = { ...c, d };
+  }
+  if (!best) return { ok: false, error: '跨度太大，不吸附' };
+  const r = resizeClient(pid, best.w, best.h);
+  const after = r && r.clientAfter;
+  if (r && r.ok && after && Math.abs(after.w - best.w) <= 2 && Math.abs(after.h - best.h) <= 2) {
+    return { ok: true, client: after, factor: best.factor, target: { w: best.w, h: best.h } };
+  }
+  return { ok: false, error: '游戏不接受改尺寸', after };
+}
+
 /** 把某进程主窗口移到屏幕正中 */
 function centerWindow(pid) {
   return runProbe(['-TargetPid', String(pid), '-Center']);
@@ -675,8 +706,8 @@ async function onLaunch(game, pid, ctx) {
 
   // Unity 游戏的开场小窗口常稳定存在几秒才切全屏，先多等一会儿再量
   if (String((game && game.engine) || '').toLowerCase() === 'unity') {
-    log('Unity 引擎：等 4s 让窗口进入最终状态');
-    await sleep(4000);
+    log('Unity 引擎：先等 0.8s 再探测（窗口变了会有后台复核）');
+    await sleep(800);
   }
 
   // 1) 等游戏窗口「稳定」：闪过场/开场动画/启动器壳窗口的尺寸都不是最终尺寸，
@@ -713,7 +744,7 @@ async function onLaunch(game, pid, ctx) {
   // 2) 倍数 = 屏宽 / 客户区宽
   const screenW = (win.screen && win.screen.w) || c.screenWidth || 0;
   const screenH = (win.screen && win.screen.h) || 0;
-  const factor = planFactor(screenW, win.client.w);
+  let factor = planFactor(screenW, win.client.w);
 
   // 客户区已经和屏幕一样大（无边框全屏 / 启动器壳窗口全屏）→ 没有放大空间
   const fillsScreen = screenW && screenH
@@ -745,6 +776,17 @@ async function onLaunch(game, pid, ctx) {
       try { c.saveGame({ upscale: 'off', upscaleClassName: win.className, upscaleFactor: factor.value }); } catch (_) { /* ignore */ }
     }
     return { skipped: 'native-resolution', client: win.client, screenW };
+  }
+
+  // 2.5) 非整数倍数时，把游戏窗口吸到整数倍的标准尺寸（只差 ±400px 才做）
+  if (!fillsScreen && factor.auto === false && Math.abs(factor.value - Math.round(factor.value)) > 0.02) {
+    const snap = snapToInteger(pid, win.client.w, screenW);
+    if (snap.ok) {
+      log('已把窗口吸到 ' + snap.target.w + 'x' + snap.target.h + ' → 倍数 ' + snap.factor + 'x（原 ' + factor.value + 'x）');
+      factor = planFactor(screenW, snap.client.w);
+    } else {
+      log('保持原窗口尺寸：' + snap.error);
+    }
   }
 
   // 3) 先把游戏窗口摆到正中（Magpie 的缩放窗口以源窗口中心为中心）。

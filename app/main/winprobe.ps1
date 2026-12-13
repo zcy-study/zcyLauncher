@@ -26,7 +26,10 @@ param(
   # 对齐 Magpie 的缩放窗口：把无标题、接近屏幕尺寸的那个窗口挪到
   # (-(w-屏宽)/2, -(h-屏高)/2)，使渲染区正好落在 (0,0)。
   [switch]$AlignScaling,
-  [switch]$DryRun
+  [switch]$DryRun,
+  # 把主窗口的客户区改成指定尺寸（用于把游戏窗口吸到整数倍数，如 1886→1920）
+  [int]$ResizeW = 0,
+  [int]$ResizeH = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -233,6 +236,20 @@ $result = [ordered]@{
   client = [ordered]@{ w = $clientW; h = $clientH; x = $pt.X; y = $pt.Y; offX = $offX; offY = $offY }
   screen = [ordered]@{ w = $sw; h = $sh }
   candidates = $script:found.Count
+}
+
+if ($ResizeW -gt 0 -and $ResizeH -gt 0) {
+  # 客户区目标尺寸 → 窗口尺寸 = 客户区 + 边框（offX/offY 与右侧/底部边框）
+  $frameW = $main.w - $clientW
+  $frameH = $main.h - $clientH
+  $okR = [WinProbe]::SetWindowPos($hwnd, [IntPtr]::Zero, $main.x, $main.y,
+    ($ResizeW + $frameW), ($ResizeH + $frameH), 0x14)   # NOSIZE 不加：要改尺寸；NOZORDER|NOACTIVATE
+  $result.resized = $okR
+  $result.resizeTarget = @{ w = $ResizeW; h = $ResizeH }
+  Start-Sleep -Milliseconds 150
+  $cr2 = New-Object WinProbe+RECT
+  [WinProbe]::GetClientRect($hwnd, [ref]$cr2) | Out-Null
+  $result.clientAfter = @{ w = ($cr2.R - $cr2.L); h = ($cr2.B - $cr2.T) }
 }
 
 if ($Center) {
