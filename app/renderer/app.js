@@ -1264,11 +1264,11 @@ function renderDetail() {
     'zcy-2x-anime4k-ul': '锐利：Anime4K UL'
   };
   const upHint = !upGlobal
-    ? '已关闭「启动游戏时自动超分」，到 高级 → 超分辨率 里开启后才能单独设置。'
+    ? '未开启超分辨率：到 高级 → 超分辨率 打开「启动游戏时自动超分」后，才能在这里单独设置。'
     : !upPerGame
-      ? '已关闭「允许游戏单独设置超分」，当前所有游戏统一使用默认档。'
+      ? '未开启单游戏自定义超分辨率配置：当前所有游戏统一使用默认档，可在 高级 → 超分辨率 打开「允许游戏单独设置超分」。'
       : upOff
-        ? '此游戏的超分当前是关闭状态，打开上面的开关即可恢复。'
+        ? '此游戏的超分辨率当前是关闭状态，打开上面的开关即可恢复。'
         : '实际倍数按窗口尺寸自动计算（如 1920 宽 → 2x）。';
 
   const chips = [
@@ -1342,21 +1342,23 @@ function renderDetail() {
             <div><span>最近游玩</span><b>${g.lastPlayedAt ? fmtDay(g.lastPlayedAt) : '—'}</b></div>
           </div>
 
+        </div>
+      </div>
+
+
           <div class="detail-upscale${upLocked ? ' is-locked' : ''}">
             <div class="du-main">
-              <span class="du-label">此游戏超分</span>
+              <span class="du-label">此游戏超分辨率</span>
               <label class="switch du-switch"><input type="checkbox" id="duEnabled"${upOff ? '' : ' checked'}${upLocked ? ' disabled' : ''} /><span>${upOff ? '已关闭' : '已开启'}</span></label>
               <span class="du-label du-label-2">使用模型</span>
               <select class="select du-select" id="duModel"${upLocked || upOff ? ' disabled' : ''}>
-                <option value="auto"${upMode === 'auto' ? ' selected' : ''}>自动（按窗口尺寸选）</option>
+                <option value="auto"${upMode === 'auto' ? ' selected' : ''}>自动（按窗口尺寸选，推荐）</option>
                 <option value="zcy-2x-cunny"${upMode === 'zcy-2x-cunny' ? ' selected' : ''}>稳妥：CuNNy</option>
                 <option value="zcy-2x-anime4k-ul"${upMode === 'zcy-2x-anime4k-ul' ? ' selected' : ''}>锐利：Anime4K UL</option>
               </select>
             </div>
             <p class="du-hint">${upHint}</p>
           </div>
-        </div>
-      </div>
 
       <div class="detail-cols">
         <div>
