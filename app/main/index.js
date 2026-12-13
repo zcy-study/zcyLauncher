@@ -730,7 +730,14 @@ handle('game:launch', (id) => {
       modeDefault: store.settings.upscaleDefault || 'auto',
       enabled: store.settings.upscaleEnabled !== false,
       log: (m) => logLine('[upscale] ' + m),
-      notify: (m, kind) => toast(m, kind || 'warn'),
+      notify: (m, kind) => {
+        // 启动器收进托盘时 toast 看不到，改用托盘气泡
+        if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+          toast(m, kind || 'info');
+        } else if (store.settings.trayNotice !== false && tray) {
+          try { tray.displayBalloon({ title: 'zcyGal 超分', content: m }); } catch (_) { /* ignore */ }
+        }
+      },
       saveGame: (patch) => store.updateGame(game.id, patch)
     }).catch((err) => logLine('[upscale] 失败：' + err.message));
 

@@ -778,6 +778,9 @@ async function onLaunch(game, pid, ctx) {
     return { skipped: 'native-resolution', client: win.client, screenW };
   }
 
+  // 给用户一个提示：超分已接手，别把窗口关掉/最小化
+  notify('已开启超分：请保持游戏窗口模式，约 3~5 秒后自动放大到全屏', 'ok');
+
   // 2.5) 非整数倍数时，把游戏窗口吸到整数倍的标准尺寸（只差 ±400px 才做）
   if (!fillsScreen && factor.auto === false && Math.abs(factor.value - Math.round(factor.value)) > 0.02) {
     const snap = snapToInteger(pid, win.client.w, screenW);
