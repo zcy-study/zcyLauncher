@@ -366,6 +366,11 @@ function probeByExe(exeName, hide) {
   return runProbe(args);
 }
 
+/** 对齐 Magpie 的缩放窗口，让渲染区落在 (0,0) */
+function alignScalingWindow() {
+  return runProbe(['-AlignScaling']);
+}
+
 /** 把某进程主窗口移到屏幕正中 */
 function centerWindow(pid) {
   return runProbe(['-TargetPid', String(pid), '-Center']);
@@ -742,7 +747,12 @@ async function onLaunch(game, pid, ctx) {
     return { skipped: 'native-resolution', client: win.client, screenW };
   }
 
-  // 3) 选档：按本局实际倍数（≈3 → GAN x3，≈2/其它 → CuNNy 2x）
+  // 3) 先把游戏窗口摆到正中（Magpie 的缩放窗口以源窗口中心为中心）。
+  //    必须在 Magpie 开始缩放【之前】做：缩放中挪源窗口会被判「源窗口已挂起」而中止。
+  const centered = centerWindow(pid);
+  log('居中：' + (centered && centered.ok ? JSON.stringify(centered.moved) : (centered && centered.error) || '失败'));
+
+  // 4) 选档：按本局实际倍数（≈3 → GAN x3，≈2/其它 → CuNNy 2x）
   const modeName = resolveModeName(game, c.modeDefault, factor.value);
   log('选档：' + modeName + '（倍数 ' + factor.value + '）');
 
@@ -759,7 +769,7 @@ async function onLaunch(game, pid, ctx) {
     return preview;
   }
 
-  // 4) 真要写：必须先停 Magpie —— 它退出时会把内存里的旧配置写回文件，覆盖我们的修改
+  // 5) 真要写：必须先停 Magpie —— 它退出时会把内存里的旧配置写回文件，覆盖我们的修改
   const mustWrite = preview.action !== 'exists' || missingPresets.length > 0;
   let wasRunning = isRunning();
   let sync = preview;
@@ -783,13 +793,26 @@ async function onLaunch(game, pid, ctx) {
     log('profile：exists（不动配置）');
   }
 
-  // 5) 起 Magpie（它只在启动时读配置）
+  // 6) 起 Magpie（它只在启动时读配置）
   if (!wasRunning) await ensureMagpie(found.dir);
   log('Magpie：' + (wasRunning ? '已在运行（配置未改）' : '已拉起'));
 
-  // 6) 摆正游戏窗口（缩放窗口以源窗口中心为中心）
-  const centered = centerWindow(pid);
-  if (centered && centered.ok && centered.centered) log('已居中：' + JSON.stringify(centered.moved));
+  // 6.5) 对齐缩放窗口：Magpie 以「源窗口矩形中心」为锚，源窗口有边框时渲染区会偏几像素，
+  //      这里直接把缩放窗口摆到 (-(w-屏宽)/2, -(h-屏高)/2)，让渲染区精确落在 (0,0)
+  for (let i = 0; i < 3; i++) {
+    await sleep(900);
+    const al = alignScalingWindow();
+    if (al && al.ok) {
+      log('缩放窗口已对齐：' + JSON.stringify(al.after || al.target));
+      break;
+    }
+    if (al && al.error && al.error !== 'no-scaling-window' && al.error !== 'no-magpie') {
+      log('缩放窗口对齐失败：' + al.error);
+      break;
+    }
+  }
+
+
 
   // 7) 结果存回库，下次不再探测
   if (typeof c.saveGame === 'function') {
@@ -873,6 +896,9 @@ async function verifyLater(game, pid, used, ctx) {
     if (isRunning()) await stopMagpie();
     const sync = syncProfile(game, { className: w.className, factor, modeName, magpiePath: c.magpiePath });
     if (dir) await ensureMagpie(dir);
+    await sleep(1200);
+    const al2 = alignScalingWindow();
+    if (al2 && al2.ok) log('复核重缩后已对齐：' + JSON.stringify(al2.after || al2.target));
     if (typeof c.saveGame === 'function') {
       try { c.saveGame({ upscaleClassName: w.className, upscaleFactor: factor.value }); } catch (_) { /* ignore */ }
     }
@@ -910,6 +936,7 @@ module.exports = {
   probeWindow,
   probeByExe,
   centerWindow,
+  alignScalingWindow,
   ensureMagpie,
   stopMagpie,
   restartMagpie,

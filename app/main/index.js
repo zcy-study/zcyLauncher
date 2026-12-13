@@ -1070,7 +1070,7 @@ function runScreenshotMode() {
 // 注意：命令行工具的调用必须把 app 目录放在最前面，
 // 例如 runtime\zcyGal.exe <仓库>\app --cropimg in.png out.png 0,0,100,100 1
 // 否则 Electron 会把第一个非开关参数当成应用入口（把 png 当模块加载 → ERR_UNKNOWN_FILE_EXTENSION）。
-const CLI_FLAGS = ['--mkshortcut', '--readshortcut', '--mkicon', '--mkavatar', '--cropimg', '--testclock', '--shot', '--upscale-diag'];
+const CLI_FLAGS = ['--mkshortcut', '--readshortcut', '--mkicon', '--mkavatar', '--cropimg', '--testclock', '--shot', '--upscale-diag', '--upscale-test'];
 const isCli = CLI_FLAGS.some((flag) => process.argv.includes(flag));
 
 if (isCli) {
@@ -1188,6 +1188,40 @@ function handleCli() {
     }
     app.isQuitting = true;
     app.quit();
+    return true;
+  }
+
+  const utIdx = process.argv.indexOf('--upscale-test');
+  if (utIdx >= 0) {
+    const key = process.argv[utIdx + 1] || '';
+    process.on('unhandledRejection', (e) => console.log('[test] 未捕获异常 ' + (e && e.message)));
+    (async () => {
+      console.log('[test] 开始，key=' + key + ' 游戏数=' + store.games.length);
+      const game = store.data.games.find((g) => g.id === key)
+        || store.data.games.find((g) => String(g.name).includes(key));
+      if (!game) { console.log('[test] 找不到游戏：' + key); app.quit(); return; }
+      console.log('[test] 目标：' + game.name + '  ' + game.exePath);
+      const res = tracker.launch(game);
+      console.log('[test] launch => ' + JSON.stringify(res));
+      if (!res.ok) { app.quit(); return; }
+      const r = await upscale.onLaunch(game, res.pid, {
+        magpiePath: store.settings.upscaleMagpiePath || '',
+        screenWidth: 0,
+        modeDefault: 'auto',
+        enabled: true,
+        log: (m) => console.log('  [up] ' + m),
+        notify: (m, k) => console.log('  [toast:' + (k || 'info') + '] ' + m),
+        saveGame: (patch) => console.log('  [save] ' + JSON.stringify(patch))
+      });
+      console.log('[test] onLaunch => ' + JSON.stringify(r));
+      await new Promise((done) => setTimeout(done, 12000));
+      const w = upscale.probeWindow(res.pid);
+      console.log('[test] 12s 后窗口 => ' + JSON.stringify(w).slice(0, 320));
+      console.log('[test] Magpie 在跑 => ' + upscale.isRunning());
+      try { require('child_process').execFileSync('taskkill', ['/T', '/F', '/PID', String(res.pid)], { windowsHide: true, timeout: 8000 }); } catch (_) { /* ignore */ }
+      app.isQuitting = true;
+      app.quit();
+    })();
     return true;
   }
 

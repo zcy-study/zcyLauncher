@@ -22,7 +22,11 @@ param(
   # 正常退出会还原；被强杀就不会，于是每启动一次就再降一档。
   # 这里把「注册表里的用户设置」写回去，抵消这种残留。
   [switch]$GetCursorSpeed,
-  [switch]$RestoreCursorSpeed
+  [switch]$RestoreCursorSpeed,
+  # 对齐 Magpie 的缩放窗口：把无标题、接近屏幕尺寸的那个窗口挪到
+  # (-(w-屏宽)/2, -(h-屏高)/2)，使渲染区正好落在 (0,0)。
+  [switch]$AlignScaling,
+  [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,6 +47,9 @@ public class WinProbe {
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
@@ -72,6 +79,51 @@ public class WinProbe {
 }
 "@
 
+# 先声明 per-monitor DPI 感知，否则 150% 下拿到的是逻辑像素
+try { [WinProbe]::SetProcessDpiAwarenessContext([IntPtr](-4)) | Out-Null } catch { }
+
+# ---- 对齐 Magpie 缩放窗口（让渲染区正好落在 0,0）----
+if ($AlignScaling) {
+  $sw = [WinProbe]::GetSystemMetrics(0)
+  $sh = [WinProbe]::GetSystemMetrics(1)
+  $mpids = @(Get-Process -Name Magpie -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+  if (-not $mpids) { '{"ok":false,"error":"no-magpie"}'; exit 0 }
+
+  $script:scBest = $null
+  $cb2 = [WinProbe+EnumProc] {
+    param([IntPtr]$h, [IntPtr]$l)
+    if (-not [WinProbe]::IsWindowVisible($h)) { return $true }
+    $p = [uint32]0
+    [WinProbe]::GetWindowThreadProcessId($h, [ref]$p) | Out-Null
+    if ($mpids -notcontains [int]$p) { return $true }
+    if ([WinProbe]::GetWindowTextLength($h) -gt 0) { return $true }
+    $r = New-Object WinProbe+RECT
+    [WinProbe]::GetWindowRect($h, [ref]$r) | Out-Null
+    $w = $r.R - $r.L; $hh = $r.B - $r.T
+    if ($w -lt ($sw * 0.9) -or $hh -lt ($sh * 0.9)) { return $true }
+    $area = $w * $hh
+    if (-not $script:scBest -or $area -gt $script:scBest.area) {
+      $script:scBest = [pscustomobject]@{ hwnd = [int64]$h; x = $r.L; y = $r.T; w = $w; h = $hh; area = $area }
+    }
+    return $true
+  }
+  [WinProbe]::EnumWindows($cb2, [IntPtr]::Zero) | Out-Null
+  if (-not $script:scBest) { '{"ok":false,"error":"no-scaling-window"}'; exit 0 }
+
+  $b = $script:scBest
+  $tx = -[int](($b.w - $sw) / 2)
+  $ty = -[int](($b.h - $sh) / 2)
+  $res = [ordered]@{ ok = $true; hwnd = $b.hwnd; before = @{ x = $b.x; y = $b.y; w = $b.w; h = $b.h }; target = @{ x = $tx; y = $ty }; screen = @{ w = $sw; h = $sh } }
+  if (-not $DryRun) {
+    $res.moved = [WinProbe]::SetWindowPos([IntPtr]$b.hwnd, [IntPtr]::Zero, $tx, $ty, 0, 0, 0x15)
+    $r2 = New-Object WinProbe+RECT
+    [WinProbe]::GetWindowRect([IntPtr]$b.hwnd, [ref]$r2) | Out-Null
+    $res.after = @{ x = $r2.L; y = $r2.T; w = ($r2.R - $r2.L); h = ($r2.B - $r2.T) }
+  }
+  $res | ConvertTo-Json -Compress -Depth 5
+  exit 0
+}
+
 # 光标速度：Magpie 缩放时按缩放倍数调低系统光标速度（正常退出会还原），
 # 被强杀就残留下来，于是每启动一次又降一档。这里按注册表里的用户设置写回。
 if ($GetCursorSpeed -or $RestoreCursorSpeed) {
@@ -92,8 +144,6 @@ function Out-Json($obj) {
   $obj | ConvertTo-Json -Compress -Depth 6
 }
 
-# 先声明 per-monitor DPI 感知，否则 150% 下拿到的是逻辑像素
-try { [WinProbe]::SetProcessDpiAwarenessContext([IntPtr](-4)) | Out-Null } catch { }
 
 # 目标进程
 $targetPids = @()
@@ -113,6 +163,7 @@ $script:found = New-Object System.Collections.ArrayList
 $callback = [WinProbe+EnumProc] {
   param([IntPtr]$h, [IntPtr]$l)
   if (-not [WinProbe]::IsWindowVisible($h)) { return $true }
+  if ([WinProbe]::IsIconic($h)) { return $true }   # 最小化/收到托盘的小窗口不算主窗口
 
   $p = [uint32]0
   [WinProbe]::GetWindowThreadProcessId($h, [ref]$p) | Out-Null
@@ -130,6 +181,8 @@ $callback = [WinProbe+EnumProc] {
   $w = $r.R - $r.L
   $hh = $r.B - $r.T
   if ($w -le 0 -or $hh -le 0) { return $true }
+  if ($r.L -le -10000 -or $r.T -le -10000) { return $true }   # 藏在屏幕外的托盘窗口
+  if ($w -lt 200 -or $hh -lt 150) { return $true }
 
   $cn = New-Object System.Text.StringBuilder 256
   [WinProbe]::GetClassName($h, $cn, 256) | Out-Null
@@ -159,6 +212,14 @@ $hwnd = [IntPtr]$main.hwnd
 $cr = New-Object WinProbe+RECT
 [WinProbe]::GetClientRect($hwnd, [ref]$cr) | Out-Null
 
+# 客户区原点（屏幕坐标）与窗口原点之差 = 边框/标题栏偏移
+$pt = New-Object WinProbe+POINT
+[WinProbe]::ClientToScreen($hwnd, [ref]$pt) | Out-Null
+$offX = $pt.X - $main.x
+$offY = $pt.Y - $main.y
+$clientW = $cr.R - $cr.L
+$clientH = $cr.B - $cr.T
+
 $sw = [WinProbe]::GetSystemMetrics(0)
 $sh = [WinProbe]::GetSystemMetrics(1)
 
@@ -169,14 +230,15 @@ $result = [ordered]@{
   title = $main.title
   className = $main.class
   win = [ordered]@{ x = $main.x; y = $main.y; w = $main.w; h = $main.h }
-  client = [ordered]@{ w = ($cr.R - $cr.L); h = ($cr.B - $cr.T) }
+  client = [ordered]@{ w = $clientW; h = $clientH; x = $pt.X; y = $pt.Y; offX = $offX; offY = $offY }
   screen = [ordered]@{ w = $sw; h = $sh }
   candidates = $script:found.Count
 }
 
 if ($Center) {
-  $tx = [int](($sw - $main.w) / 2)
-  $ty = [int](($sh - $main.h) / 2)
+  # 按【客户区】居中，而不是窗口矩形（有标题栏/边框时后者会让画面偏几像素）
+  $tx = [int](($sw - $clientW) / 2) - $offX
+  $ty = [int](($sh - $clientH) / 2) - $offY
   # SWP_NOSIZE(0x1) | SWP_NOZORDER(0x4) | SWP_NOACTIVATE(0x10)
   $okMove = [WinProbe]::SetWindowPos($hwnd, [IntPtr]::Zero, $tx, $ty, 0, 0, 0x15)
   $result.centered = $okMove
