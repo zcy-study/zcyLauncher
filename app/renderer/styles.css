@@ -3098,6 +3098,15 @@ body.privacy .hero-cover:hover img { filter: none; }
 .adv-card-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .adv-card-title { font-size: 14.5px; font-weight: 600; color: var(--text); letter-spacing: .2px; }
 .adv-card-desc { font-size: 12.4px; color: var(--text-3); line-height: 1.5; }
+.adv-card-more {
+  flex: 0 0 auto;
+  font-size: 12.2px;
+  color: var(--text-3);
+  letter-spacing: 0.2px;
+  transition: color .16s;
+  margin-right: -2px;
+}
+.adv-card:hover .adv-card-more { color: var(--accent-2); }
 .adv-card-arrow {
   flex: 0 0 auto;
   font-size: 20px;
