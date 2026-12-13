@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('api', {
   upscaleInfo: () => ipcRenderer.invoke('upscale:info'),
   pickMagpie: () => ipcRenderer.invoke('upscale:pick'),
   resetMagpiePath: () => ipcRenderer.invoke('upscale:reset'),
+  installMagpie: () => ipcRenderer.invoke('upscale:install'),
+  onMagpieProgress: (cb) => ipcRenderer.on('upscale:install-progress', (_e, p) => cb(p)),
   shotFile: (payload) => ipcRenderer.invoke('shot:file', payload),
   shotGames: () => ipcRenderer.invoke('shot:games'),
   shotList: (gameId) => ipcRenderer.invoke('shot:list', gameId),

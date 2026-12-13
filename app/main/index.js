@@ -1047,6 +1047,22 @@ handle('upscale:pick', async () => {
   return { ok: true, path: res.filePaths[0] };
 });
 
+handle('upscale:install', async () => {
+  const send = (phase, detail) => {
+    try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('upscale:install-progress', { phase, detail }); } catch (_) { /* ignore */ }
+  };
+  try {
+    const r = await upscale.installMagpie({ onProgress: send });
+    if (r && r.ok) {
+      store.updateSettings({ upscaleMagpiePath: r.exe });
+      pushState();
+    }
+    return r;
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
 handle('upscale:reset', () => {
   store.updateSettings({ upscaleMagpiePath: '' });
   pushState();

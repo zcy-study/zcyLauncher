@@ -21,6 +21,9 @@ const os = require('os');
 const { execFileSync, spawn } = require('child_process');
 
 const MAGPIE_EXE = 'Magpie.exe';
+const ROOT_DIR = path.resolve(__dirname, '..', '..');
+const MAGPIE_VERSION = '0.13.0';
+const MAGPIE_ZIP_NAME = 'Magpie-v' + MAGPIE_VERSION + '-x64.zip';
 const CONFIG_DIR = 'config';
 const CONFIG_FILE = 'config.json';
 const WINPROBE = path.join(__dirname, 'winprobe.ps1');
@@ -42,6 +45,11 @@ const MODE_ALIASES = {
   fsr: ['FSR'],
   lanczos: ['Lanczos']
 };
+
+/** 约定安装位置：<仓库>/tools/Magpie/<版本>/（已被 .gitignore 忽略） */
+function installDir() {
+  return path.join(ROOT_DIR, 'tools', 'Magpie', MAGPIE_VERSION);
+}
 
 function isFile(p) {
   try { return fs.statSync(p).isFile(); } catch (_) { return false; }
@@ -95,6 +103,9 @@ function findMagpieDir(configured) {
 
   let hit = check(configured);
   if (hit) return { dir: hit, tried, source: 'settings' };
+
+  hit = check(installDir());
+  if (hit) return { dir: hit, tried, source: 'repo' };
 
   hit = check(runningMagpiePath());
   if (hit) return { dir: hit, tried, source: 'process' };
@@ -954,6 +965,156 @@ async function verifyLater(game, pid, used, ctx) {
   return { skipped: 'unchanged' };
 }
 
+/* ---------------- 一键安装 Magpie ---------------- */
+
+const https = require('https');
+
+const DOWNLOAD_URLS = [
+  'https://github.com/Blinue/Magpie/releases/download/v' + MAGPIE_VERSION + '/' + MAGPIE_ZIP_NAME,
+  // 备用：GitHub API 的 asset 下载入口（同一份文件，直连更稳）
+  'https://api.github.com/repos/Blinue/Magpie/releases/assets/649447862'
+];
+
+function downloadFile(url, dest, onProgress, redirects) {
+  const left = typeof redirects === 'number' ? redirects : 5;
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, {
+      headers: {
+        'User-Agent': 'zcyGal-launcher',
+        Accept: url.indexOf('/assets/') >= 0 ? 'application/octet-stream' : '*/*'
+      },
+      timeout: 60000
+    }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        if (left <= 0) return reject(new Error('重定向过多'));
+        return resolve(downloadFile(res.headers.location, dest, onProgress, left - 1));
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new Error('HTTP ' + res.statusCode));
+      }
+      const total = Number(res.headers['content-length'] || 0);
+      let got = 0;
+      const out = fs.createWriteStream(dest);
+      res.on('data', (chunk) => {
+        got += chunk.length;
+        if (typeof onProgress === 'function' && total) onProgress({ got, total });
+      });
+      res.pipe(out);
+      out.on('finish', () => out.close(() => resolve({ size: got, total })));
+      out.on('error', reject);
+      res.on('error', reject);
+    });
+    req.on('timeout', () => { req.destroy(new Error('下载超时')); });
+    req.on('error', reject);
+  });
+}
+
+function extractZip(zipPath, destDir) {
+  fs.mkdirSync(destDir, { recursive: true });
+  // 用系统自带的 bsdtar（Windows 10+ 在 System32，能正确认盘符路径）；
+  // 不要用 PATH 里的 GNU tar，它会把 "E://..." 当成远端主机
+  const sysTar = path.join(process.env.SystemRoot || 'C:////Windows', 'System32', 'tar.exe');
+  if (isFile(sysTar)) {
+    execFileSync(sysTar, ['-xf', zipPath, '-C', destDir], { windowsHide: true, timeout: 180000 });
+    return;
+  }
+  execFileSync('powershell.exe', [
+    '-NoProfile', '-Command',
+    'Expand-Archive -LiteralPath ' + JSON.stringify(zipPath) + ' -DestinationPath ' + JSON.stringify(destDir) + ' -Force'
+  ], { windowsHide: true, timeout: 180000 });
+}
+
+/** 首次运行一次 Magpie，让它生成 %LOCALAPPDATA% 下的默认配置 */
+async function ensureConfigGenerated(dir) {
+  if (resolveConfigPath(dir).path) return { ok: true, existed: true };
+  const exe = path.join(dir, MAGPIE_EXE);
+  if (!isFile(exe)) return { ok: false, error: '找不到 Magpie.exe' };
+  const child = spawn(exe, [], { cwd: dir, detached: true, stdio: 'ignore' });
+  child.on('error', () => { /* ignore */ });
+  try { child.unref(); } catch (_) { /* ignore */ }
+
+  for (let i = 0; i < 40; i++) {
+    await sleep(300);
+    if (resolveConfigPath(dir).path) break;
+  }
+  await stopMagpie(); // 已顺手还原光标速度
+  return { ok: !!resolveConfigPath(dir).path };
+}
+
+/**
+ * 一键安装：下载官方 zip → 解压到 <仓库>/tools/Magpie/<版本> → 首次运行生成配置 → 补预设档
+ * opts: { onProgress(phase, detail) }
+ */
+async function installMagpie(opts) {
+  const o = opts || {};
+  const say = (phase, detail) => {
+    if (typeof o.onProgress === 'function') {
+      try { o.onProgress(phase, detail || {}); } catch (_) { /* ignore */ }
+    }
+  };
+
+  const dir = installDir();
+  if (looksLikeMagpie(dir)) {
+    say('done', { dir, existed: true });
+    return { ok: true, dir, existed: true };
+  }
+
+  const tmpDir = path.join(os.tmpdir(), 'zcygal-magpie');
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  fs.mkdirSync(tmpDir, { recursive: true });
+  const zipPath = path.join(tmpDir, MAGPIE_ZIP_NAME);
+
+  let lastErr = null;
+  for (const url of DOWNLOAD_URLS) {
+    try {
+      say('download', { url });
+      await downloadFile(url, zipPath, (p) => say('progress', p));
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (lastErr) return { ok: false, error: '下载失败：' + lastErr.message };
+
+  if (!isFile(zipPath) || fs.statSync(zipPath).size < 5 * 1024 * 1024) {
+    return { ok: false, error: '下载的文件不完整（' + (isFile(zipPath) ? fs.statSync(zipPath).size : 0) + ' 字节）' };
+  }
+
+  try {
+    say('extract', { dir });
+    fs.rmSync(dir, { recursive: true, force: true });
+    extractZip(zipPath, dir);
+  } catch (err) {
+    return { ok: false, error: '解压失败：' + err.message };
+  }
+
+  if (!looksLikeMagpie(dir)) {
+    return { ok: false, error: '解压后没有找到 Magpie.exe / effects' };
+  }
+
+  say('config', { dir });
+  const cfg = await ensureConfigGenerated(dir);
+
+  let presets = null;
+  const cfgPath = resolveConfigPath(dir).path;
+  if (cfgPath) presets = ensurePresets(dir, cfgPath);
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  say('done', { dir, config: cfgPath, presets });
+
+  return {
+    ok: true,
+    dir,
+    exe: path.join(dir, MAGPIE_EXE),
+    configPath: cfgPath || '',
+    presets: presets || null,
+    configGenerated: !!(cfg && cfg.ok)
+  };
+}
+
 /** 会话都结束后停 Magpie */
 async function maybeStop(autoStop, activeSessions) {
   if (autoStop === false) return { skipped: 'auto-stop-off' };
@@ -987,6 +1148,8 @@ module.exports = {
   restartMagpie,
   restoreCursorSpeed,
   healCursorSpeed,
+  installMagpie,
+  installDir,
   PRESETS,
   ensurePresets,
   pickModeName,

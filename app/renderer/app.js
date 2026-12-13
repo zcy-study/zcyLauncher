@@ -274,6 +274,22 @@ async function init() {
   });
 
   window.api.onToast((t) => toast(t.message, t.type));
+  if (window.api.onMagpieProgress) {
+    window.api.onMagpieProgress((p) => {
+      const hint = $('#upMagpieHint');
+      if (!hint) return;
+      hint.style.color = '';
+      if (p.phase === 'progress' && p.detail && p.detail.total) {
+        hint.textContent = '正在下载 Magpie：' + Math.floor((p.detail.got / p.detail.total) * 100) + '%';
+      } else if (p.phase === 'extract') {
+        hint.textContent = '下载完成，正在解压…';
+      } else if (p.phase === 'config') {
+        hint.textContent = '正在初始化 Magpie 配置…';
+      } else if (p.phase === 'download') {
+        hint.textContent = '正在连接下载服务器…';
+      }
+    });
+  }
   window.api.onShotPreview((payload) => openLightboxPreview(payload));
 }
 
@@ -2644,11 +2660,15 @@ async function syncUpscaleForm() {
     }
     if (info.magpie && info.magpie.dir) {
       const modes = (info.customModes || []).filter((m) => m.ok).length;
+      const ib = $('#upInstallMagpie');
+      if (ib) ib.classList.add('hidden');
       hint.textContent = '已找到 Magpie：' + info.magpie.dir
         + '（配置 ' + (info.config && info.config.versionDir ? info.config.versionDir : '—') + '，可用自定义档 ' + modes + ' 个）';
       hint.style.color = '';
     } else {
-      hint.textContent = '未找到 Magpie，请点「选择」指定 Magpie.exe，或先手动启动一次 Magpie';
+      const ib2 = $('#upInstallMagpie');
+      if (ib2) ib2.classList.remove('hidden');
+      hint.textContent = '未找到 Magpie：点「安装」自动下载，或点「选择」手动指定 Magpie.exe';
       hint.style.color = 'var(--danger)';
     }
   } catch (err) {
@@ -2669,6 +2689,32 @@ function bindUpscaleForm() {
     const res = await window.api.pickMagpie();
     if (res && res.ok) { toast('已指定 Magpie 路径', 'ok'); syncUpscaleForm(); }
   });
+  const installBtn = $('#upInstallMagpie');
+  if (installBtn) {
+    installBtn.addEventListener('click', async () => {
+      if (installBtn.disabled) return;
+      installBtn.disabled = true;
+      const oldText = installBtn.textContent;
+      installBtn.textContent = '安装中…';
+      const hint = $('#upMagpieHint');
+      if (hint) { hint.style.color = ''; hint.textContent = '正在准备下载 Magpie…'; }
+      try {
+        const r = await window.api.installMagpie();
+        if (r && r.ok) {
+          toast('Magpie 已安装：' + r.dir, 'ok');
+          syncUpscaleForm();
+        } else {
+          toast('安装失败：' + ((r && r.error) || '未知错误'), 'error');
+        }
+      } catch (err) {
+        toast('安装失败：' + err.message, 'error');
+      } finally {
+        installBtn.disabled = false;
+        installBtn.textContent = oldText;
+      }
+    });
+  }
+
   $('#upResetMagpie').addEventListener('click', async () => {
     await window.api.resetMagpiePath();
     toast('已恢复自动探测');

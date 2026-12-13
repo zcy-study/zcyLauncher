@@ -7,6 +7,9 @@ data/
 # 依赖：用 npm ci 还原（见 app/package-lock.json）
 node_modules/
 
+# 本地安装的 Magpie（约 26MB，运行时下载，不进仓库）
+tools/Magpie/
+
 # 杂项
 *.log
 Thumbs.db
