@@ -1258,6 +1258,7 @@ function renderDetail() {
   const upOff = upPerGame && upModeRaw === 'off';
   const upLocked = !upGlobal || !upPerGame;
   const upMode = (!upModeRaw || upModeRaw === 'auto') ? 'auto' : upModeRaw;
+  const upEffectiveOff = !upGlobal || upOff;   // 全局关 或 本游戏关 → 实际不生效
   const modeNames = {
     auto: '自动（按窗口尺寸选）',
     'zcy-2x-cunny': '稳妥：CuNNy',
@@ -1349,9 +1350,9 @@ function renderDetail() {
           <div class="detail-upscale${upLocked ? ' is-locked' : ''}">
             <div class="du-main">
               <span class="du-label">此游戏超分辨率</span>
-              <label class="switch du-switch"><input type="checkbox" id="duEnabled"${upOff ? '' : ' checked'}${upLocked ? ' disabled' : ''} /><span>${upOff ? '已关闭' : '已开启'}</span></label>
+              <label class="switch du-switch"><input type="checkbox" id="duEnabled"${upEffectiveOff ? '' : ' checked'}${upLocked ? ' disabled' : ''} /><span>${upGlobal ? (upOff ? '已关闭' : '已开启') : '未开启'}</span></label>
               <span class="du-label du-label-2">使用模型</span>
-              <select class="select du-select" id="duModel"${upLocked || upOff ? ' disabled' : ''}>
+              <select class="select du-select" id="duModel"${upLocked || upEffectiveOff ? ' disabled' : ''}>
                 <option value="auto"${upMode === 'auto' ? ' selected' : ''}>自动（按窗口尺寸选，推荐）</option>
                 <option value="zcy-2x-cunny"${upMode === 'zcy-2x-cunny' ? ' selected' : ''}>稳妥：CuNNy</option>
                 <option value="zcy-2x-anime4k-ul"${upMode === 'zcy-2x-anime4k-ul' ? ' selected' : ''}>锐利：Anime4K UL</option>

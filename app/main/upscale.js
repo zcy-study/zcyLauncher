@@ -586,14 +586,20 @@ function syncProfile(game, opts) {
   const factor = o.factor || { enum: 0 };
   const dry = !!o.dry;
 
+  const modeName = o.modeName || 'anime4k';
+  const modeIdx = modeIndex(cfg, modeName);
+  if (o.forceMode && modeIdx < 0) return { ok: false, error: 'Magpie 配置里没有档位 ' + modeName };
+
   if (exist) {
-    // 已有 profile：保留用户手调的档位/名字，只校正几何字段（否则改了屏幕或分辨率后一直失败）
+    // 已有 profile：默认保留用户手调的档位，只校正几何字段；
+    // 但用户在详情页明确指定了模型（forceMode）时，按他选的覆盖 scalingMode
     const wantEnum = factor.enum;
     const wantCustom = factor.enum === FACTOR_CUSTOM ? Number(factor.custom || 0) : 0;
     const hasCustom = Number(exist.customInitialWindowedScaleFactor || 0);
     const needFix = exist.autoScale !== 2 ||
       exist.initialWindowedScaleFactor !== wantEnum ||
-      (wantEnum === FACTOR_CUSTOM && Math.abs(hasCustom - wantCustom) > 0.01);
+      (wantEnum === FACTOR_CUSTOM && Math.abs(hasCustom - wantCustom) > 0.01) ||
+      (o.forceMode && exist.scalingMode !== modeIdx);
 
     if (!needFix) return { ok: true, action: 'exists', configPath: cfgPath, className: exist.classNameRule };
     if (dry) return { ok: true, action: 'updated', dry: true, configPath: cfgPath };
@@ -601,12 +607,18 @@ function syncProfile(game, opts) {
     exist.autoScale = 2;
     exist.initialWindowedScaleFactor = wantEnum;
     if (wantEnum === FACTOR_CUSTOM) exist.customInitialWindowedScaleFactor = wantCustom;
+    if (o.forceMode) exist.scalingMode = modeIdx;
     const backupFix = writeConfig(cfgPath, cfg);
-    return { ok: true, action: 'updated', configPath: cfgPath, backup: backupFix, factor: factor.value };
+    return {
+      ok: true,
+      action: 'updated',
+      configPath: cfgPath,
+      backup: backupFix,
+      factor: factor.value,
+      scalingMode: o.forceMode ? modeIdx : exist.scalingMode
+    };
   }
 
-  const modeName = o.modeName || 'anime4k';
-  const modeIdx = modeIndex(cfg, modeName);
   if (modeIdx < 0) return { ok: false, error: 'Magpie 配置里没有档位 ' + modeName };
 
   if (dry) return { ok: true, action: 'added', dry: true, configPath: cfgPath, scalingMode: modeIdx };
@@ -817,7 +829,9 @@ async function onLaunch(game, pid, ctx) {
     ? PRESETS.map((p) => p.name).filter((n) => !scalingModes(cfgNow).some((m) => m.name === n))
     : [];
 
-  const profileOpts = { className: win.className, factor, modeName, magpiePath: found.dir };
+  const ownMode = String((game && game.upscale) || '').toLowerCase();
+  const forceMode = c.perGame !== false && !!ownMode && ownMode !== 'auto' && ownMode !== 'off';
+  const profileOpts = { className: win.className, factor, modeName, magpiePath: found.dir, forceMode };
   const preview = syncProfile(game, { ...profileOpts, dry: true });
   if (!preview.ok) {
     notify('写 Magpie 配置失败：' + preview.error, 'error');
