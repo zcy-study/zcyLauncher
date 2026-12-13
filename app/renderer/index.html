@@ -252,10 +252,15 @@
               <div class="shot-row">
                 <input class="input up-path" id="upMagpiePath" readonly placeholder="自动探测" />
                 <button class="btn btn-sm" id="upInstallMagpie" type="button">安装</button>
+                <button class="btn btn-sm" id="upGameSettings" type="button">游戏设置</button>
                 <button class="btn btn-sm" id="upPickMagpie" type="button">选择</button>
                 <button class="btn btn-sm" id="upResetMagpie" type="button">自动</button>
               </div>
               <p class="field-hint" id="upMagpieHint">正在检测 Magpie…</p>
+              <div class="adv-missing hidden" id="upMissing">
+                <span class="adv-missing-icon">!</span>
+                <span class="adv-missing-text">还没有安装 Magpie，超分目前无法生效。点上方「<b>安装</b>」自动下载（约 10MB），或点「<b>选择</b>」指定已有的 Magpie.exe。</span>
+              </div>
             </div>
           </div>
         </div>

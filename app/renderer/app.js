@@ -2658,17 +2658,21 @@ async function syncUpscaleForm() {
       hint.textContent = '检测失败：' + ((info && info.error) || '未知错误');
       return;
     }
-    if (info.magpie && info.magpie.dir) {
+    if (info.magpie && info.magpie.source && info.magpie.source !== 'not-found') {
       const modes = (info.customModes || []).filter((m) => m.ok).length;
       const ib = $('#upInstallMagpie');
       if (ib) ib.classList.add('hidden');
+      const miss0 = $('#upMissing');
+      if (miss0) miss0.classList.add('hidden');
       hint.textContent = '已找到 Magpie：' + info.magpie.dir
         + '（配置 ' + (info.config && info.config.versionDir ? info.config.versionDir : '—') + '，可用自定义档 ' + modes + ' 个）';
       hint.style.color = '';
     } else {
       const ib2 = $('#upInstallMagpie');
       if (ib2) ib2.classList.remove('hidden');
-      hint.textContent = '未找到 Magpie：点「安装」自动下载，或点「选择」手动指定 Magpie.exe';
+      const miss1 = $('#upMissing');
+      if (miss1) miss1.classList.remove('hidden');
+      hint.textContent = '未找到 Magpie（未安装，或路径不对）';
       hint.style.color = 'var(--danger)';
     }
   } catch (err) {
@@ -2684,6 +2688,13 @@ function bindUpscaleForm() {
 
   $('#upAutoStop').addEventListener('change', (e) => window.api.saveSettings({ upscaleAutoStop: e.target.checked }));
   $('#upDefault').addEventListener('change', (e) => window.api.saveSettings({ upscaleDefault: e.target.value }));
+
+  const gsBtn = $('#upGameSettings');
+  if (gsBtn) {
+    gsBtn.addEventListener('click', () => {
+      toast('游戏单独设置：界面马上做，稍等');
+    });
+  }
 
   $('#upPickMagpie').addEventListener('click', async () => {
     const res = await window.api.pickMagpie();
