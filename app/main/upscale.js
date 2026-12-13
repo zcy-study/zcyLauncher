@@ -269,6 +269,8 @@ function diagnose(opts) {
     },
     scalingModes: modes,
     modeIndex: { anime4k, fsr },
+    customModes: found.dir && config ? validateOurModes(found.dir, config) : [],
+    customModes: found.dir && config ? validateOurModes(found.dir, config) : [],
     profiles: (config && Array.isArray(config.profiles) ? config.profiles : []).map((p, i) => ({
       index: i,
       name: p && p.name ? p.name : '(默认)',
@@ -513,6 +515,37 @@ function setProfileEnabled(game, enabled, opts) {
 }
 
 /**
+ * 校验某个缩放模式的每个效果是否真实存在。
+ * Magpie 的效果名 = effects 目录下的相对路径（不含 .hlsl），例如：
+ *   Deband                → effects\Deband.hlsl
+ *   Anime4K\Anime4K_Upscale_VL → effects\Anime4K\Anime4K_Upscale_VL.hlsl
+ * 少写目录前缀就会「缩放模式无效」（Magpie 只判「效果能否解析」，不报哪个）。
+ */
+function validateMode(magpieDir, config, modeName) {
+  const list = scalingModes(config);
+  const mode = list.find((m) => m.name === modeName);
+  if (!mode) return { ok: false, error: '没有这个缩放模式：' + modeName };
+  const root = path.join(magpieDir, 'effects');
+  const missing = mode.effects
+    .map((name) => String(name))
+    .filter((name) => !isFile(path.join(root, name.replace(/\\/g, path.sep) + '.hlsl')));
+  return missing.length
+    ? { ok: false, error: '效果文件缺失：' + missing.join(', '), missing }
+    : { ok: true, effects: mode.effects };
+}
+
+/** 把 config 里所有以 zcy 开头（我们加的）模式都校验一遍 */
+function validateOurModes(magpieDir, config) {
+  const out = [];
+  for (const m of scalingModes(config)) {
+    if (!/^zcy/i.test(m.name)) continue;
+    const r = validateMode(magpieDir, config, m.name);
+    out.push({ name: m.name, ok: r.ok, error: r.error || '' });
+  }
+  return out;
+}
+
+/**
  * 点「开始游戏」之后的一整套（异步，不挡游戏启动）
  * ctx: { magpiePath, screenWidth, modeDefault, enabled, saveGame(patch), notify(msg,kind), log(msg), probeTimeout }
  */
@@ -648,6 +681,8 @@ module.exports = {
   resolveModeName,
   enumForValue,
   syncProfile,
+  validateMode,
+  validateOurModes,
   setProfileEnabled,
   onLaunch,
   maybeStop
