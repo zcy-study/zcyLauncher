@@ -2642,6 +2642,8 @@ async function syncUpscaleForm() {
   const en = $('#upEnabled');
   if (!en) return;
   en.checked = set.upscaleEnabled !== false;
+  const pg = $('#upPerGame');
+  if (pg) pg.checked = set.upscalePerGame !== false;
   const st = $('#upAutoStop');
   if (st) st.checked = set.upscaleAutoStop !== false;
   const sel = $('#upDefault');
@@ -2686,15 +2688,9 @@ function bindUpscaleForm() {
   en.dataset.bound = '1';
   en.addEventListener('change', (e) => window.api.saveSettings({ upscaleEnabled: e.target.checked }));
 
+  $('#upPerGame').addEventListener('change', (e) => window.api.saveSettings({ upscalePerGame: e.target.checked }));
   $('#upAutoStop').addEventListener('change', (e) => window.api.saveSettings({ upscaleAutoStop: e.target.checked }));
   $('#upDefault').addEventListener('change', (e) => window.api.saveSettings({ upscaleDefault: e.target.value }));
-
-  const gsBtn = $('#upGameSettings');
-  if (gsBtn) {
-    gsBtn.addEventListener('click', () => {
-      toast('游戏单独设置：界面马上做，稍等');
-    });
-  }
 
   $('#upPickMagpie').addEventListener('click', async () => {
     const res = await window.api.pickMagpie();

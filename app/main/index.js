@@ -796,7 +796,7 @@ handle('game:launch', (id) => {
     toast('已启动：' + game.name);
     // 超分提示要“点下就出现”，所以放在最前面，不等探测
     const upOn = store.settings.upscaleEnabled !== false
-      && String(game.upscale || '').toLowerCase() !== 'off';
+      && !(store.settings.upscalePerGame !== false && String(game.upscale || '').toLowerCase() === 'off');
     if (upOn) {
       showCenterNotice(
         '已开启超分 · 正在识别游戏窗口 · 首次启动游戏耗时可能更长 · 后续启动约 3 秒后自动超分至 4K',
@@ -810,6 +810,7 @@ handle('game:launch', (id) => {
       magpiePath: store.settings.upscaleMagpiePath || '',
       screenWidth: displayPhysicalWidth(),
       modeDefault: store.settings.upscaleDefault || 'auto',
+      perGame: store.settings.upscalePerGame !== false,
       enabled: store.settings.upscaleEnabled !== false,
       log: (m) => logLine('[upscale] ' + m),
       notify: (m, kind) => {

@@ -32,7 +32,8 @@ const DEFAULT_SETTINGS = {
   upscaleEnabled: true,        // 总开关
   upscaleMagpiePath: '',       // Magpie.exe 路径，空=自动找
   upscaleAutoStop: true,       // 没有活跃会话时停掉 Magpie
-  upscaleDefault: 'auto',      // 新游戏默认档位：auto | off | anime4k | fsr
+  upscaleDefault: 'auto',      // 新游戏默认档位：auto | off | zcy-2x-cunny ...
+  upscalePerGame: true,        // 允许按游戏单独覆盖档位（关掉则全部用默认档）
   blurCovers: false
 };
 

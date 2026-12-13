@@ -228,6 +228,7 @@
           <div class="panel-head"><h3>启动</h3></div>
           <div class="adv-switches">
             <label class="switch"><input type="checkbox" id="upEnabled" /><span>启动游戏时自动超分（基于 Magpie）</span></label>
+            <label class="switch"><input type="checkbox" id="upPerGame" /><span>允许游戏单独设置超分（关闭则所有游戏统一用默认档）</span></label>
             <label class="switch"><input type="checkbox" id="upAutoStop" /><span>退出游戏后关闭 Magpie</span></label>
           </div>
         </div>
@@ -252,7 +253,6 @@
               <div class="shot-row">
                 <input class="input up-path" id="upMagpiePath" readonly placeholder="自动探测" />
                 <button class="btn btn-sm" id="upInstallMagpie" type="button">安装</button>
-                <button class="btn btn-sm" id="upGameSettings" type="button">游戏设置</button>
                 <button class="btn btn-sm" id="upPickMagpie" type="button">选择</button>
                 <button class="btn btn-sm" id="upResetMagpie" type="button">自动</button>
               </div>

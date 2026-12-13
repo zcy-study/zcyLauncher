@@ -548,9 +548,9 @@ function pickModeName(factorValue) {
  *   1. 游戏自己指定了（upscale 不是 auto/null）→ 用它
  *   2. 否则按本局实际倍数选：≈3 → zcy-3x-gan，≈2/其它 → zcy-2x-cunny
  */
-function resolveModeName(game, defaultMode, factorValue) {
+function resolveModeName(game, defaultMode, factorValue, perGame) {
   const own = String((game && game.upscale) || '').toLowerCase();
-  if (own && own !== 'auto') return own;
+  if (perGame !== false && own && own !== 'auto') return own;
   const pick = String(defaultMode || 'auto').toLowerCase();
   if (pick && pick !== 'auto') return pick;
   return pickModeName(factorValue);
@@ -693,7 +693,7 @@ async function onLaunch(game, pid, ctx) {
 
   if (c.enabled === false) return { skipped: 'disabled' };
 
-  if (String((game && game.upscale) || '').toLowerCase() === 'off') {
+  if (c.perGame !== false && String((game && game.upscale) || '').toLowerCase() === 'off') {
     // 光在库里标 off 不够：Magpie 里那条 profile 的 autoScale 还是 2 的话，它照样会缩放
     const foundOff = findMagpieDir(c.magpiePath);
     const running = isRunning();
@@ -808,7 +808,7 @@ async function onLaunch(game, pid, ctx) {
   log('居中：' + (centered && centered.ok ? JSON.stringify(centered.moved) : (centered && centered.error) || '失败'));
 
   // 4) 选档：按本局实际倍数（≈3 → GAN x3，≈2/其它 → CuNNy 2x）
-  const modeName = resolveModeName(game, c.modeDefault, factor.value);
+  const modeName = resolveModeName(game, c.modeDefault, factor.value, c.perGame);
   log('选档：' + modeName + '（倍数 ' + factor.value + '）');
 
   const cfgPath = resolveConfigPath(found.dir).path;
@@ -948,7 +948,7 @@ async function verifyLater(game, pid, used, ctx) {
       return { ok: true, action: 'disabled-native' };
     }
 
-    const modeName = resolveModeName(game, c.modeDefault, factor.value);
+    const modeName = resolveModeName(game, c.modeDefault, factor.value, c.perGame);
     if (isRunning()) await stopMagpie();
     const sync = syncProfile(game, { className: w.className, factor, modeName, magpiePath: c.magpiePath });
     if (dir) await ensureMagpie(dir);
