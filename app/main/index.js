@@ -1031,7 +1031,7 @@ function runScreenshotMode() {
 // 注意：命令行工具的调用必须把 app 目录放在最前面，
 // 例如 runtime\zcyGal.exe <仓库>\app --cropimg in.png out.png 0,0,100,100 1
 // 否则 Electron 会把第一个非开关参数当成应用入口（把 png 当模块加载 → ERR_UNKNOWN_FILE_EXTENSION）。
-const CLI_FLAGS = ['--mkshortcut', '--readshortcut', '--mkicon', '--mkavatar', '--cropimg', '--testclock', '--shot'];
+const CLI_FLAGS = ['--mkshortcut', '--readshortcut', '--mkicon', '--mkavatar', '--cropimg', '--testclock', '--shot', '--upscale-diag'];
 const isCli = CLI_FLAGS.some((flag) => process.argv.includes(flag));
 
 if (isCli) {
@@ -1127,6 +1127,28 @@ function handleCli() {
       }
       app.quit();
     })();
+    return true;
+  }
+
+  const udIdx = process.argv.indexOf('--upscale-diag');
+  if (udIdx >= 0) {
+    const exePath = process.argv[udIdx + 1] || '';
+    const captureWidth = Number(process.argv[udIdx + 2] || 0);
+    try {
+      const display = screen.getPrimaryDisplay();
+      const screenWidth = Math.round(display.size.width * display.scaleFactor);
+      const out = require('./upscale').diagnose({
+        magpiePath: store.settings.upscaleMagpiePath || '',
+        exePath,
+        captureWidth,
+        screenWidth
+      });
+      console.log(JSON.stringify(out, null, 2));
+    } catch (err) {
+      console.log('[upscale-diag] 失败：' + err.message);
+    }
+    app.isQuitting = true;
+    app.quit();
     return true;
   }
 
