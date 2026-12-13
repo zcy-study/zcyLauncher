@@ -487,6 +487,32 @@ function syncProfile(game, opts) {
 }
 
 /**
+ * 开启/关闭某游戏在 Magpie 里的自动缩放。
+ * 只改 autoScale（2=窗口 / 0=禁用），不动档位、名字、倍率。
+ * opts: { magpiePath, configPath(测试用) }
+ */
+function setProfileEnabled(game, enabled, opts) {
+  const o = opts || {};
+  const found = findMagpieDir(o.magpiePath);
+  if (!found.dir) return { ok: false, error: '找不到 Magpie' };
+  const cfgPath = o.configPath || resolveConfigPath(found.dir).path;
+  if (!cfgPath) return { ok: false, error: 'Magpie 还没生成配置' };
+
+  const cfg = readConfig(cfgPath);
+  if (!cfg || cfg.__parseError) return { ok: false, error: '配置解析失败' };
+
+  const prof = findProfile(cfg, game.exePath);
+  if (!prof) return { ok: true, action: 'absent' };
+
+  const want = enabled ? 2 : 0;
+  if (prof.autoScale === want) return { ok: true, action: 'nochange' };
+
+  prof.autoScale = want;
+  const backup = writeConfig(cfgPath, cfg);
+  return { ok: true, action: enabled ? 'enabled' : 'disabled', enabled: !!enabled, backup };
+}
+
+/**
  * 点「开始游戏」之后的一整套（异步，不挡游戏启动）
  * ctx: { magpiePath, screenWidth, modeDefault, enabled, saveGame(patch), notify(msg,kind), log(msg), probeTimeout }
  */
@@ -496,7 +522,18 @@ async function onLaunch(game, pid, ctx) {
   const notify = typeof c.notify === 'function' ? c.notify : () => {};
 
   if (c.enabled === false) return { skipped: 'disabled' };
-  if (String((game && game.upscale) || '').toLowerCase() === 'off') return { skipped: 'game-off' };
+
+  if (String((game && game.upscale) || '').toLowerCase() === 'off') {
+    // 光在库里标 off 不够：Magpie 里那条 profile 的 autoScale 还是 2 的话，它照样会缩放
+    const dis = setProfileEnabled(game, false, { magpiePath: c.magpiePath });
+    if (dis.ok && dis.action === 'disabled' && isRunning()) {
+      await restartMagpie(findMagpieDir(c.magpiePath).dir);
+      log('已关闭该游戏超分，并重启 Magpie 生效');
+    } else if (dis.ok) {
+      log('该游戏超分已关闭（' + dis.action + '）');
+    }
+    return { skipped: 'game-off' };
+  }
 
   const found = findMagpieDir(c.magpiePath);
   if (!found.dir) {
@@ -535,6 +572,8 @@ async function onLaunch(game, pid, ctx) {
   if (factor.value <= 1.05) {
     log('跳过：源 ' + win.client.w + 'x' + win.client.h + ' ≈ 屏幕 ' + screenW + '，无超分空间');
     notify('这个游戏已经是 ' + win.client.w + 'x' + win.client.h + '（约等于屏幕分辨率），超分没有意义，已自动关闭它的超分', 'warn');
+    const dis = setProfileEnabled(game, false, { magpiePath: c.magpiePath });
+    log('已禁用该游戏的 Magpie 自动缩放：' + (dis.ok ? dis.action : dis.error));
     if (typeof c.saveGame === 'function') {
       try { c.saveGame({ upscale: 'off', upscaleClassName: win.className, upscaleFactor: factor.value }); } catch (_) { /* ignore */ }
     }
@@ -609,6 +648,7 @@ module.exports = {
   resolveModeName,
   enumForValue,
   syncProfile,
+  setProfileEnabled,
   onLaunch,
   maybeStop
 };
