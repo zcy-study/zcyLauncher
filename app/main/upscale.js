@@ -560,10 +560,18 @@ function pickModeName(factorValue) {
  */
 function resolveModeName(game, defaultMode, factorValue, perGame) {
   const own = String((game && game.upscale) || '').toLowerCase();
-  if (perGame !== false && own && own !== 'auto') return own;
-  const pick = String(defaultMode || 'auto').toLowerCase();
-  if (pick && pick !== 'auto') return pick;
-  return pickModeName(factorValue);
+  const explicit = perGame !== false && !!own && own !== 'auto';
+  const pick = explicit ? own : String(defaultMode || 'auto').toLowerCase();
+
+  if (!pick || pick === 'auto' || pick === 'off') return pickModeName(factorValue);
+
+  // 把「选模型」当风格偏好：2x 专用档遇到 ≈3x 窗口时自动换 3x 档，
+  // 否则 2x 链只能到 2560×1440，再由 Magpie 补 1.5 倍，反而更软
+  const factor = Number(factorValue || 0);
+  const is2xOnly = /2x/.test(pick) && !/3x/.test(pick);
+  if (is2xOnly && factor >= 2.85) return 'zcy-3x-gan';
+
+  return pick;
 }
 
 /** 数值倍数 → Magpie 枚举（对不上就用自定义） */

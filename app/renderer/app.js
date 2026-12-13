@@ -1271,7 +1271,7 @@ function renderDetail() {
       ? '未开启单游戏自定义超分辨率配置：当前所有游戏统一使用默认档，可在 高级 → 超分辨率 打开「允许游戏单独设置超分」。'
       : upOff
         ? '此游戏的超分辨率当前是关闭状态，打开上面的开关即可恢复。'
-        : '实际倍数按窗口尺寸自动计算（如 1920 宽 → 2x）。';
+        : '实际倍数按窗口尺寸自动计算（如 1920 宽 → 2x）；选具体模型时会自动换对应倍数的档。如果你不知道你在做什么，选「自动」就行了。';
 
   const chips = [
     g.developer ? `<span class="chip">${esc(g.developer)}</span>` : '',
@@ -1358,6 +1358,7 @@ function renderDetail() {
                 <option value="auto"${upMode === 'auto' ? ' selected' : ''}>自动（按窗口尺寸选，推荐）</option>
                 <option value="zcy-2x-cunny"${upMode === 'zcy-2x-cunny' ? ' selected' : ''}>稳妥：CuNNy</option>
                 <option value="zcy-2x-anime4k-ul"${upMode === 'zcy-2x-anime4k-ul' ? ' selected' : ''}>锐利：Anime4K UL</option>
+                <option value="zcy-3x-gan"${upMode === 'zcy-3x-gan' ? ' selected' : ''}>GAN x3（仅 720p 窗口）</option>
               </select>
               <span class="du-actual" id="duActual">读取中…</span>
             </div>
