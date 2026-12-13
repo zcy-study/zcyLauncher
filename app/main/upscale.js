@@ -413,15 +413,78 @@ async function restartMagpie(dir) {
   return ensureMagpie(dir);
 }
 
-/** 档位解析：game.upscale 优先；'auto' 按引擎；兜底 anime4k */
-function resolveModeName(game, defaultMode) {
+/** 倍数 → 我们自建的档位（实测通过的链，见测试记录 §2.10-2.12） */
+const PRESETS = [
+  {
+    name: 'zcy-2x-cunny',
+    desc: '1080p→4K：CuNNy（视觉小说专用）+ 线条还原',
+    effects: ['Deband', 'Anime4K\\Anime4K_Restore_VL', 'CuNNy2\\CuNNy-4x12-NVL']
+  },
+  {
+    name: 'zcy-2x-anime4k-ul',
+    desc: '1080p→4K：Anime4K 最高质量档（更锐，文字可能果冻）',
+    effects: ['Deband', 'Anime4K\\Anime4K_Restore_VL', 'Anime4K\\Anime4K_Upscale_UL']
+  },
+  {
+    name: 'zcy-3x-gan',
+    desc: '720p→4K：GAN x3 原生三倍重建',
+    effects: ['Deband', 'Anime4K\\Anime4K_Restore_VL', 'Anime4K\\Anime4K_Upscale_GAN_x3_L']
+  },
+  {
+    name: 'zcy-any-ravu',
+    desc: '非整数倍数：2x 重建 + RAVU 补足（实验）',
+    effects: [
+      'Deband',
+      'Anime4K\\Anime4K_Restore_VL',
+      'CuNNy2\\CuNNy-4x12-NVL',
+      { name: 'RAVU\\RAVU_Zoom_R3', scalingType: 1, scale: { x: 1.21, y: 1.21 } }
+    ]
+  }
+];
+
+/** 把预设补进 Magpie 配置（缺哪条补哪条）。必须在 Magpie 停止时调用。 */
+function ensurePresets(magpieDir, configPath) {
+  if (!magpieDir || !configPath) return { ok: false, error: '缺参数' };
+  const cfg = readConfig(configPath);
+  if (!cfg || cfg.__parseError) return { ok: false, error: '配置解析失败' };
+  if (!Array.isArray(cfg.scalingModes)) cfg.scalingModes = [];
+
+  const have = new Set(cfg.scalingModes.map((m) => m && m.name));
+  const added = [];
+  for (const p of PRESETS) {
+    if (have.has(p.name)) continue;
+    cfg.scalingModes.push({
+      name: p.name,
+      effects: p.effects.map((e) => (typeof e === 'string' ? { name: e } : JSON.parse(JSON.stringify(e))))
+    });
+    added.push(p.name);
+  }
+  if (!added.length) return { ok: true, action: 'nochange', added };
+  const backup = writeConfig(configPath, cfg);
+  return { ok: true, action: 'added', added, backup };
+}
+
+/**
+ * 按实际倍数选档。
+ * 只有整数 2x/3x 才有精确的链；其它倍数用 2x 链 + Magpie 补最后一段（略软但稳）。
+ */
+function pickModeName(factorValue) {
+  const v = Number(factorValue || 0);
+  if (v >= 2.85 && v <= 3.15) return 'zcy-3x-gan';
+  return 'zcy-2x-cunny';
+}
+
+/**
+ * 档位解析（不再按引擎猜）：
+ *   1. 游戏自己指定了（upscale 不是 auto/null）→ 用它
+ *   2. 否则按本局实际倍数选：≈3 → zcy-3x-gan，≈2/其它 → zcy-2x-cunny
+ */
+function resolveModeName(game, defaultMode, factorValue) {
   const own = String((game && game.upscale) || '').toLowerCase();
   if (own && own !== 'auto') return own;
   const pick = String(defaultMode || 'auto').toLowerCase();
   if (pick && pick !== 'auto') return pick;
-  const engine = String((game && game.engine) || '').toLowerCase();
-  if (engine === 'unity') return 'fsr';
-  return 'anime4k';
+  return pickModeName(factorValue);
 }
 
 /** 数值倍数 → Magpie 枚举（对不上就用自定义） */
@@ -617,8 +680,16 @@ async function onLaunch(game, pid, ctx) {
     return { skipped: 'native-resolution', client: win.client, screenW };
   }
 
-  // 3) 配置要不要写？先干跑一遍判断，避免每次启动都白重启 Magpie
-  const modeName = resolveModeName(game, c.modeDefault);
+  // 3) 选档：按本局实际倍数（≈3 → GAN x3，≈2/其它 → CuNNy 2x）
+  const modeName = resolveModeName(game, c.modeDefault, factor.value);
+  log('选档：' + modeName + '（倍数 ' + factor.value + '）');
+
+  const cfgPath = resolveConfigPath(found.dir).path;
+  const cfgNow = readConfig(cfgPath);
+  const missingPresets = cfgNow
+    ? PRESETS.map((p) => p.name).filter((n) => !scalingModes(cfgNow).some((m) => m.name === n))
+    : [];
+
   const profileOpts = { className: win.className, factor, modeName, magpiePath: found.dir };
   const preview = syncProfile(game, { ...profileOpts, dry: true });
   if (!preview.ok) {
@@ -626,13 +697,18 @@ async function onLaunch(game, pid, ctx) {
     return preview;
   }
 
-  // 4) 真的要写：必须先停 Magpie —— 它退出时会把内存里的旧配置写回文件，覆盖我们的修改
+  // 4) 真要写：必须先停 Magpie —— 它退出时会把内存里的旧配置写回文件，覆盖我们的修改
+  const mustWrite = preview.action !== 'exists' || missingPresets.length > 0;
   let wasRunning = isRunning();
   let sync = preview;
-  if (preview.action !== 'exists') {
+  if (mustWrite) {
     if (wasRunning) {
       await stopMagpie();
       wasRunning = false;
+    }
+    if (missingPresets.length) {
+      const pr = ensurePresets(found.dir, cfgPath);
+      log('补预设档：' + (pr.ok ? (pr.action === 'added' ? pr.added.join(',') : '无变化') : pr.error));
     }
     sync = syncProfile(game, profileOpts);
     if (!sync.ok) {
@@ -698,6 +774,9 @@ module.exports = {
   ensureMagpie,
   stopMagpie,
   restartMagpie,
+  PRESETS,
+  ensurePresets,
+  pickModeName,
   resolveModeName,
   enumForValue,
   syncProfile,
