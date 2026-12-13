@@ -390,10 +390,30 @@ async function ensureMagpie(dir) {
   return { started: true };
 }
 
+/**
+ * 还原系统光标速度。
+ * Magpie 缩放时按倍数调低系统光标速度（SPI_SETMOUSESPEED，normal exit 会还原），
+ * 被强杀就不会 —— 每启动一次再降一档，表现就是「鼠标越来越钝」。
+ * 这里按注册表里的用户设置写回（注册表本身没被改，能当基准）。
+ */
+function restoreCursorSpeed() {
+  const r = runProbe(['-RestoreCursorSpeed']);
+  return r;
+}
+
+/** 启动器启动时自我修复：Magpie 没在跑就还原一次（救回上次强杀留下的残留） */
+async function healCursorSpeed() {
+  if (isRunning()) return { skipped: 'magpie-running' };
+  return restoreCursorSpeed();
+}
+
 /** 停 Magpie：先礼貌关（让它存盘），2.5 秒不退再强杀 */
 async function stopMagpie() {
   const pids = magpiePids();
-  if (!pids.length) return { ok: true, stopped: 0 };
+  if (!pids.length) {
+    restoreCursorSpeed();
+    return { ok: true, stopped: 0 };
+  }
   for (const pid of pids) {
     try { execFileSync('taskkill', ['/PID', String(pid)], { windowsHide: true, timeout: 5000 }); } catch (_) { /* ignore */ }
   }
@@ -405,6 +425,8 @@ async function stopMagpie() {
     try { execFileSync('taskkill', ['/F', '/PID', String(pid)], { windowsHide: true, timeout: 5000 }); } catch (_) { /* ignore */ }
   }
   await sleep(400);
+  // 强杀会让 Magpie 来不及还原系统光标速度 → 这里补一次
+  restoreCursorSpeed();
   return { ok: !isRunning(), stopped: pids.length, forced: true };
 }
 
@@ -774,6 +796,8 @@ module.exports = {
   ensureMagpie,
   stopMagpie,
   restartMagpie,
+  restoreCursorSpeed,
+  healCursorSpeed,
   PRESETS,
   ensurePresets,
   pickModeName,

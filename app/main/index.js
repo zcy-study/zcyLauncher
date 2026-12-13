@@ -706,6 +706,15 @@ handle('shot:status', () => ({  enabled: !!store.settings.screenshotEnabled,
   running: tracker.getRuntime().length > 0
 }));
 
+// 启动时自我修复：上次 Magpie 被强杀可能把系统光标速度按倍数调低后没还原
+setTimeout(() => {
+  upscale.healCursorSpeed()
+    .then((r) => {
+      if (r && r.ok && r.changed) logLine('[upscale] 已还原光标速度 ' + r.current + ' → ' + r.restored);
+    })
+    .catch((err) => logLine('[upscale] 光标速度还原失败：' + err.message));
+}, 2500);
+
 handle('game:launch', (id) => {
   const game = store.findGame(id);
   if (!game) return { ok: false, error: '找不到这个游戏' };

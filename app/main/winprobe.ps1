@@ -17,7 +17,12 @@ param(
   [int]$TargetPid = 0,
   [string]$ExeName = '',
   [switch]$Center,
-  [switch]$Hide
+  [switch]$Hide,
+  # 光标速度：Magpie 缩放时会把系统光标速度按下倍数调低（SPI_SETMOUSESPEED），
+  # 正常退出会还原；被强杀就不会，于是每启动一次就再降一档。
+  # 这里把「注册表里的用户设置」写回去，抵消这种残留。
+  [switch]$GetCursorSpeed,
+  [switch]$RestoreCursorSpeed
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,8 +49,44 @@ public class WinProbe {
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
+
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+    static extern bool SPI_Int(uint action, uint param, ref int vparam, uint winIni);
+
+    // 注意：SPI_SETMOUSESPEED 的 vparam 是「数值本身」强转指针，不是指针的地址
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+    static extern bool SPI_Ptr(uint action, uint param, IntPtr vparam, uint winIni);
+
+    const uint SPI_GETMOUSESPEED = 0x0070;
+    const uint SPI_SETMOUSESPEED = 0x0071;
+
+    public static int GetMouseSpeed() {
+        int v = 0;
+        SPI_Int(SPI_GETMOUSESPEED, 0, ref v, 0);
+        return v;
+    }
+
+    public static bool SetMouseSpeed(int value) {
+        return SPI_Ptr(SPI_SETMOUSESPEED, 0, (IntPtr)value, 0);
+    }
 }
 "@
+
+# 光标速度：Magpie 缩放时按缩放倍数调低系统光标速度（正常退出会还原），
+# 被强杀就残留下来，于是每启动一次又降一档。这里按注册表里的用户设置写回。
+if ($GetCursorSpeed -or $RestoreCursorSpeed) {
+  $cur = [WinProbe]::GetMouseSpeed()
+  $reg = (Get-ItemProperty 'HKCU:\Control Panel\Mouse' -Name MouseSensitivity -ErrorAction SilentlyContinue).MouseSensitivity
+  $out = [ordered]@{ ok = $true; current = $cur; registry = [int]$reg }
+  if ($RestoreCursorSpeed -and $reg) {
+    [void][WinProbe]::SetMouseSpeed([int]$reg)
+    $after = [WinProbe]::GetMouseSpeed()
+    $out.restored = $after
+    $out.changed = ($after -ne $cur)
+  }
+  $out | ConvertTo-Json -Compress
+  exit 0
+}
 
 function Out-Json($obj) {
   $obj | ConvertTo-Json -Compress -Depth 6
