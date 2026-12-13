@@ -3233,3 +3233,67 @@ body.privacy .hero-cover:hover img { filter: none; }
   color: #f1e2c4;
 }
 .adv-missing-text b { color: var(--accent-2); font-weight: 600; }
+
+/* ---------------- 详情页：此游戏超分 ---------------- */
+.detail-upscale {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.022);
+}
+.du-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.du-label { font-size: 12.4px; color: var(--text-3); letter-spacing: .2px; }
+.du-label-2 { margin-left: 8px; }
+.du-switch { padding-top: 0; }
+.du-switch span { font-size: 12.4px; }
+.du-select {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12.4px;
+  min-width: 205px;
+}
+.du-hint {
+  margin: 8px 0 0;
+  font-size: 11.8px;
+  line-height: 1.65;
+  color: var(--text-3);
+}
+.detail-upscale.is-locked { opacity: .6; }
+.detail-upscale.is-locked .du-hint { color: rgba(238, 142, 142, .78); }
+@media (max-width: 760px) {
+  .du-select { min-width: 0; width: 100%; }
+  .du-label-2 { margin-left: 0; }
+}
+
+/* ---------------- 详情页：此游戏超分 ---------------- */
+.detail-upscale {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.022);
+}
+.du-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.du-label { font-size: 12.4px; color: var(--text-3); letter-spacing: .2px; }
+.du-label-2 { margin-left: 8px; }
+.du-switch { padding-top: 0; }
+.du-switch span { font-size: 12.4px; }
+.du-select {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12.4px;
+  min-width: 205px;
+}
+.du-hint {
+  margin: 8px 0 0;
+  font-size: 11.8px;
+  line-height: 1.65;
+  color: var(--text-3);
+}
+.detail-upscale.is-locked { opacity: .6; }
+.detail-upscale.is-locked .du-hint { color: rgba(238, 142, 142, .78); }
+@media (max-width: 760px) {
+  .du-select { min-width: 0; width: 100%; }
+  .du-label-2 { margin-left: 0; }
+}

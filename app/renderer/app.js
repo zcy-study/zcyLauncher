@@ -1250,6 +1250,27 @@ function renderDetail() {
 
   const playLabel = run ? '正在计时' : (g.totalSeconds || 0) >= 60 ? '继续游戏' : '开始游戏';
 
+  // 此游戏超分：全局未开 或 未允许单游戏设置 → 整行置灰
+  const st = state.settings || {};
+  const upGlobal = st.upscaleEnabled !== false;
+  const upPerGame = st.upscalePerGame !== false;
+  const upModeRaw = String(g.upscale || '').toLowerCase();
+  const upOff = upPerGame && upModeRaw === 'off';
+  const upLocked = !upGlobal || !upPerGame;
+  const upMode = (!upModeRaw || upModeRaw === 'auto') ? 'auto' : upModeRaw;
+  const modeNames = {
+    auto: '自动（按窗口尺寸选）',
+    'zcy-2x-cunny': '稳妥：CuNNy',
+    'zcy-2x-anime4k-ul': '锐利：Anime4K UL'
+  };
+  const upHint = !upGlobal
+    ? '已关闭「启动游戏时自动超分」，到 高级 → 超分辨率 里开启后才能单独设置。'
+    : !upPerGame
+      ? '已关闭「允许游戏单独设置超分」，当前所有游戏统一使用默认档。'
+      : upOff
+        ? '此游戏的超分当前是关闭状态，打开上面的开关即可恢复。'
+        : '实际倍数按窗口尺寸自动计算（如 1920 宽 → 2x）。';
+
   const chips = [
     g.developer ? `<span class="chip">${esc(g.developer)}</span>` : '',
     g.released ? `<span class="chip">${esc(String(g.released).slice(0, 4))}</span>` : '',
@@ -1320,6 +1341,20 @@ function renderDetail() {
             <div><span>平均每次</span><b>${avgText}</b></div>
             <div><span>最近游玩</span><b>${g.lastPlayedAt ? fmtDay(g.lastPlayedAt) : '—'}</b></div>
           </div>
+
+          <div class="detail-upscale${upLocked ? ' is-locked' : ''}">
+            <div class="du-main">
+              <span class="du-label">此游戏超分</span>
+              <label class="switch du-switch"><input type="checkbox" id="duEnabled"${upOff ? '' : ' checked'}${upLocked ? ' disabled' : ''} /><span>${upOff ? '已关闭' : '已开启'}</span></label>
+              <span class="du-label du-label-2">使用模型</span>
+              <select class="select du-select" id="duModel"${upLocked || upOff ? ' disabled' : ''}>
+                <option value="auto"${upMode === 'auto' ? ' selected' : ''}>自动（按窗口尺寸选）</option>
+                <option value="zcy-2x-cunny"${upMode === 'zcy-2x-cunny' ? ' selected' : ''}>稳妥：CuNNy</option>
+                <option value="zcy-2x-anime4k-ul"${upMode === 'zcy-2x-anime4k-ul' ? ' selected' : ''}>锐利：Anime4K UL</option>
+              </select>
+            </div>
+            <p class="du-hint">${upHint}</p>
+          </div>
         </div>
       </div>
 
@@ -1352,6 +1387,27 @@ function renderDetail() {
     </div>`;
 
   loadDetailShots(g.id);
+
+  const duEnabled = $('#duEnabled', el.detail);
+  if (duEnabled) {
+    duEnabled.addEventListener('change', async () => {
+      const next = duEnabled.checked ? null : 'off';
+      const res = await window.api.updateGame(g.id, { upscale: next });
+      if (res && res.ok === false) { toast(res.error || '保存失败', 'error'); return; }
+      toast(next === null ? '已开启此游戏超分' : '已关闭此游戏超分', 'ok');
+      renderDetail();
+    });
+  }
+  const duModel = $('#duModel', el.detail);
+  if (duModel) {
+    duModel.addEventListener('change', async () => {
+      const v = duModel.value;
+      const res = await window.api.updateGame(g.id, { upscale: v === 'auto' ? null : v });
+      if (res && res.ok === false) { toast(res.error || '保存失败', 'error'); return; }
+      toast('模型已切换：' + duModel.options[duModel.selectedIndex].textContent, 'ok');
+      renderDetail();
+    });
+  }
 
   const notes = $('#notesBox', el.detail);
   if (notes) {
