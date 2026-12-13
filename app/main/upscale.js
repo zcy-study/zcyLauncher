@@ -724,25 +724,30 @@ async function onLaunch(game, pid, ctx) {
   if (c.enabled === false) return { skipped: 'disabled' };
 
   if (c.perGame !== false && String((game && game.upscale) || '').toLowerCase() === 'off') {
-    // 光在库里标 off 不够：Magpie 里那条 profile 的 autoScale 还是 2 的话，它照样会缩放
-    const foundOff = findMagpieDir(c.magpiePath);
+    // 关掉这个游戏的超分时，绝不能把 Magpie 拉起来（否则等于「不超分却开了程序」）。
+    // 只有在它本来就在跑时才需要停一下——否则退出存盘会把我们的禁用写回旧值。
     const running = isRunning();
-    if (running) await stopMagpie();          // 先停，别让它退出时覆盖写入
+    if (running) await stopMagpie();
     const dis = setProfileEnabled(game, false, { magpiePath: c.magpiePath });
-    if (foundOff.dir) await ensureMagpie(foundOff.dir);
-    log('该游戏超分已关闭（' + (dis.ok ? dis.action : dis.error) + '）');
-    return { skipped: 'game-off' };
+    closeNotice();
+    log('该游戏超分已关闭（' + (dis.ok ? dis.action : dis.error) + '）'
+      + (running ? '，Magpie 已停' : '，未启动 Magpie'));
+    return { skipped: 'game-off', magpieStarted: false };
   }
 
   const found = findMagpieDir(c.magpiePath);
   if (!found.dir) {
-    notify('没找到 Magpie，本次不超分（设置里可指定 Magpie.exe 路径）', 'warn');
+    closeNotice();
+    notify('未安装 Magpie，本次不超分：到 高级 → 超分辨率 点「安装」即可（约 10MB）', 'warn');
+    log('跳过：未安装 Magpie');
     return { skipped: 'no-magpie' };
   }
   log('Magpie 目录：' + found.dir);
 
   if (!resolveConfigPath(found.dir).path) {
-    notify('Magpie 还没生成过配置，请先手动启动一次 Magpie', 'warn');
+    closeNotice();
+    notify('Magpie 还没生成配置文件：到 高级 → 超分辨率 点一次「安装/选择」让它初始化', 'warn');
+    log('跳过：Magpie 未生成配置');
     return { skipped: 'no-config' };
   }
 
