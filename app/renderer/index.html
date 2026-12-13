@@ -212,16 +212,80 @@
       </section>
       <section class="view hidden" id="view-upscale">
         <div class="adv-detail-head">
-          <button class="btn btn-sm adv-back" id="btnBackAdvanced" type="button">‹ 返回</button>
+          <button class="nav-back" id="btnBackAdvanced" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l-7 7 7 7" /></svg>
+            <span>返回</span>
+          </button>
           <span class="adv-detail-title">超分辨率</span>
         </div>
+
+        <div class="adv-warn">
+          <span class="adv-warn-icon">!</span>
+          <p class="adv-warn-text">目前只支持 4K 超分，4K 以下屏幕不用开启；A 卡的兼容可能会有问题，所以最好也不开 QwQ，<span class="adv-warn-sign">@tz</span></p>
+        </div>
+
         <div class="panel">
+          <div class="panel-head"><h3>启动</h3></div>
+          <div class="adv-switches">
+            <label class="switch"><input type="checkbox" id="upEnabled" /><span>启动游戏时自动超分（基于 Magpie）</span></label>
+            <label class="switch"><input type="checkbox" id="upAutoStop" /><span>退出游戏后关闭 Magpie</span></label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>模型配置</h3></div>
           <div class="field">
+            <div class="field-label">缩放模型</div>
             <div class="field-control">
-              <p class="field-hint">这里将放置超分辨率的详细设置，内容稍后补充。</p>
+              <select class="select select-wide" id="upDefault">
+                <option value="auto">自动（按窗口尺寸选，推荐）</option>
+                <option value="zcy-2x-cunny">稳妥：CuNNy（视觉小说向）</option>
+                <option value="zcy-2x-anime4k-ul">锐利：Anime4K UL</option>
+                <option value="off">不超分</option>
+              </select>
+              <p class="field-hint">自动：窗口 1920 宽用 CuNNy 2x，1280 宽用 GAN 3x，其它尺寸走 2x 后补足。</p>
+            </div>
+          </div>
+          <div class="field">
+            <div class="field-label">Magpie 路径</div>
+            <div class="field-control">
+              <div class="shot-row">
+                <input class="input up-path" id="upMagpiePath" readonly placeholder="自动探测" />
+                <button class="btn btn-sm" id="upPickMagpie" type="button">选择</button>
+                <button class="btn btn-sm" id="upResetMagpie" type="button">自动</button>
+              </div>
+              <p class="field-hint" id="upMagpieHint">正在检测 Magpie…</p>
             </div>
           </div>
         </div>
+
+        <details class="adv-fold">
+          <summary>
+            <span>为什么需要超分</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </summary>
+          <div class="adv-fold-body">
+            <p>不少早期 galgame 原生只有 640×480 / 800×600 / 1280×720，直接铺到 4K 屏幕上就是一团糊；即便是近年的作品，也很少原生 4K 渲染，多数是 1080p 拉伸到 4K。</p>
+            <p>交给 Magpie 做实时重建（而不是让 Windows 用双线性拉伸），线条、文字和渐变的观感会明显更干净——这就是这套功能存在的意义。</p>
+          </div>
+        </details>
+
+        <details class="adv-fold">
+          <summary>
+            <span>实现方式与链路</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </summary>
+          <div class="adv-fold-body">
+            <p>启动器负责三件事：识别游戏窗口（类名 + 客户区尺寸）、按倍数选模型、把规则写进 Magpie 配置并托管它的进程。真正的缩放与着色器由 Magpie 完成。</p>
+            <ul>
+              <li>倍数 = 屏幕物理宽 ÷ 游戏客户区宽；能凑整就把窗口吸到 1920 / 1280 / 960，倍数正好 2x / 3x / 4x</li>
+              <li>1080p 档：Deband → Anime4K Restore_VL → CuNNy（2x）</li>
+              <li>720p 档：Deband → Anime4K Restore_VL → Anime4K GAN x3</li>
+              <li>其它尺寸：2x 重建后由 Magpie 补足到 4K</li>
+            </ul>
+            <p>窗口模式缩放时，Magpie 的缩放窗口以源窗口中心为中心，所以启动前会把游戏窗口摆正，随后再把缩放窗口对齐到 (0,0)。</p>
+          </div>
+        </details>
       </section>
       <section class="view hidden" id="view-settings">
         <div class="panel">

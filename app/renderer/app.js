@@ -565,6 +565,7 @@ function switchView(next) {
   if (content && view) scrollMemory[view] = content.scrollTop;
 
   view = next;
+  if (next === 'upscale') { bindUpscaleForm(); syncUpscaleForm(); }
   const navOfView = { upscale: 'advanced' };            // 子页 → 所属一级菜单
   const navKey = navOfView[next] || next;
   $$('.nav-item').forEach((b) => b.classList.toggle('is-active', b.dataset.view === navKey));
@@ -2618,6 +2619,63 @@ async function syncMouseHookState() {
   } catch (_) { /* 拿不到状态就维持原样 */ }
 }
 
+
+/* ---------------- 超分辨率详情页 ---------------- */
+async function syncUpscaleForm() {
+  const set = state.settings || {};
+  const en = $('#upEnabled');
+  if (!en) return;
+  en.checked = set.upscaleEnabled !== false;
+  const st = $('#upAutoStop');
+  if (st) st.checked = set.upscaleAutoStop !== false;
+  const sel = $('#upDefault');
+  if (sel) sel.value = set.upscaleDefault || 'auto';
+  const pathInput = $('#upMagpiePath');
+  if (pathInput && document.activeElement !== pathInput) pathInput.value = set.upscaleMagpiePath || '';
+
+  const hint = $('#upMagpieHint');
+  if (!hint) return;
+  hint.textContent = '正在检测 Magpie…';
+  try {
+    const info = await window.api.upscaleInfo();
+    if (!info || info.error) {
+      hint.textContent = '检测失败：' + ((info && info.error) || '未知错误');
+      return;
+    }
+    if (info.magpie && info.magpie.dir) {
+      const modes = (info.customModes || []).filter((m) => m.ok).length;
+      hint.textContent = '已找到 Magpie：' + info.magpie.dir
+        + '（配置 ' + (info.config && info.config.versionDir ? info.config.versionDir : '—') + '，可用自定义档 ' + modes + ' 个）';
+      hint.style.color = '';
+    } else {
+      hint.textContent = '未找到 Magpie，请点「选择」指定 Magpie.exe，或先手动启动一次 Magpie';
+      hint.style.color = 'var(--danger)';
+    }
+  } catch (err) {
+    hint.textContent = '检测失败：' + err.message;
+  }
+}
+
+function bindUpscaleForm() {
+  const en = $('#upEnabled');
+  if (!en || en.dataset.bound) return;
+  en.dataset.bound = '1';
+  en.addEventListener('change', (e) => window.api.saveSettings({ upscaleEnabled: e.target.checked }));
+
+  $('#upAutoStop').addEventListener('change', (e) => window.api.saveSettings({ upscaleAutoStop: e.target.checked }));
+  $('#upDefault').addEventListener('change', (e) => window.api.saveSettings({ upscaleDefault: e.target.value }));
+
+  $('#upPickMagpie').addEventListener('click', async () => {
+    const res = await window.api.pickMagpie();
+    if (res && res.ok) { toast('已指定 Magpie 路径', 'ok'); syncUpscaleForm(); }
+  });
+  $('#upResetMagpie').addEventListener('click', async () => {
+    await window.api.resetMagpiePath();
+    toast('已恢复自动探测');
+    syncUpscaleForm();
+  });
+}
+
 function renderSettings() {
   $('#setTrackMode').value = state.settings.defaultTrackMode || 'folder';
   $('#setDelay').value = state.settings.defaultInitialDelay || 6000;
@@ -2637,6 +2695,7 @@ function renderSettings() {
     $('#setShotKey').value = state.settings.screenshotKey || 'F9';
   }
   $('#setLock').checked = !!state.settings.lockEnabled;
+  if (document.getElementById('upEnabled')) syncUpscaleForm();
   renderPwdManager();
   $('#setLaunchClock').checked = !!state.settings.launchClock;
   $('#setMinOnLaunch').checked = !!state.settings.minimizeOnLaunch;

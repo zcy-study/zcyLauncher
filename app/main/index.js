@@ -1027,6 +1027,32 @@ handle('app:changelog', () => readChangelog());
 
 
 
+handle('upscale:info', () => {
+  try {
+    return upscale.diagnose({ magpiePath: store.settings.upscaleMagpiePath || '' });
+  } catch (err) {
+    return { error: err.message };
+  }
+});
+
+handle('upscale:pick', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: '选择 Magpie.exe',
+    properties: ['openFile'],
+    filters: [{ name: 'Magpie', extensions: ['exe'] }]
+  });
+  if (res.canceled || !res.filePaths.length) return { ok: false };
+  store.updateSettings({ upscaleMagpiePath: res.filePaths[0] });
+  pushState();
+  return { ok: true, path: res.filePaths[0] };
+});
+
+handle('upscale:reset', () => {
+  store.updateSettings({ upscaleMagpiePath: '' });
+  pushState();
+  return { ok: true };
+});
+
 handle('settings:update', (patch) => {
   const settings = store.updateSettings(patch);
   if (patch && ('screenshotEnabled' in patch || 'screenshotKey' in patch || 'screenshotMouse' in patch)) {

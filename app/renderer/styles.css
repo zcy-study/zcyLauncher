@@ -3120,3 +3120,85 @@ body.privacy .hero-cover:hover img { filter: none; }
 .adv-detail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .adv-detail-title { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: .2px; }
 .adv-back { padding-left: 10px; padding-right: 12px; }
+
+/* ---------------- 超分辨率详情 ---------------- */
+.adv-warn {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(238, 142, 142, 0.28);
+  background: rgba(238, 142, 142, 0.07);
+}
+.adv-warn-icon {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1a0d0d;
+  background: var(--danger);
+  margin-top: 1px;
+}
+.adv-warn-text {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.72;
+  color: #f0d6d6;
+}
+.adv-warn-sign { color: var(--accent-2); }
+
+.up-path { flex: 1 1 auto; min-width: 0; }
+
+.adv-switches { display: flex; flex-direction: column; gap: 12px; }
+.adv-switches .switch { width: 100%; padding-top: 0; }
+
+/* 可展开说明 */
+.adv-fold {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.adv-fold:last-child { margin-bottom: 0; }
+.adv-fold > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.adv-fold > summary::-webkit-details-marker { display: none; }
+.adv-fold > summary:hover { background: rgba(255, 255, 255, 0.035); color: var(--accent-2); }
+.adv-fold > summary svg { flex: 0 0 auto; color: var(--text-3); transition: transform .18s, color .15s; }
+.adv-fold[open] > summary svg { transform: rotate(180deg); color: var(--accent-2); }
+.adv-fold[open] > summary { border-bottom: 1px solid var(--line); }
+.adv-fold-body { padding: 14px 16px 16px; }
+.adv-fold-body p {
+  margin: 0 0 9px;
+  font-size: 12.6px;
+  line-height: 1.8;
+  color: var(--text-2);
+}
+.adv-fold-body p:last-child { margin-bottom: 0; }
+.adv-fold-body ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.adv-fold-body li { font-size: 12.6px; line-height: 1.7; color: var(--text-2); }
+.adv-fold-body li::marker { color: rgba(217, 164, 65, 0.75); }
