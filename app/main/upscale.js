@@ -452,6 +452,7 @@ function syncProfile(game, opts) {
   const exePath = normPath(game.exePath);
   const exist = findProfile(cfg, exePath);
   const factor = o.factor || { enum: 0 };
+  const dry = !!o.dry;
 
   if (exist) {
     // 已有 profile：保留用户手调的档位/名字，只校正几何字段（否则改了屏幕或分辨率后一直失败）
@@ -463,6 +464,7 @@ function syncProfile(game, opts) {
       (wantEnum === FACTOR_CUSTOM && Math.abs(hasCustom - wantCustom) > 0.01);
 
     if (!needFix) return { ok: true, action: 'exists', configPath: cfgPath, className: exist.classNameRule };
+    if (dry) return { ok: true, action: 'updated', dry: true, configPath: cfgPath };
 
     exist.autoScale = 2;
     exist.initialWindowedScaleFactor = wantEnum;
@@ -474,6 +476,8 @@ function syncProfile(game, opts) {
   const modeName = o.modeName || 'anime4k';
   const modeIdx = modeIndex(cfg, modeName);
   if (modeIdx < 0) return { ok: false, error: 'Magpie 配置里没有档位 ' + modeName };
+
+  if (dry) return { ok: true, action: 'added', dry: true, configPath: cfgPath, scalingMode: modeIdx };
 
   const base = Array.isArray(cfg.profiles) && cfg.profiles[0] ? cfg.profiles[0] : {};
   const prof = buildProfile(base, {
@@ -558,13 +562,12 @@ async function onLaunch(game, pid, ctx) {
 
   if (String((game && game.upscale) || '').toLowerCase() === 'off') {
     // 光在库里标 off 不够：Magpie 里那条 profile 的 autoScale 还是 2 的话，它照样会缩放
+    const foundOff = findMagpieDir(c.magpiePath);
+    const running = isRunning();
+    if (running) await stopMagpie();          // 先停，别让它退出时覆盖写入
     const dis = setProfileEnabled(game, false, { magpiePath: c.magpiePath });
-    if (dis.ok && dis.action === 'disabled' && isRunning()) {
-      await restartMagpie(findMagpieDir(c.magpiePath).dir);
-      log('已关闭该游戏超分，并重启 Magpie 生效');
-    } else if (dis.ok) {
-      log('该游戏超分已关闭（' + dis.action + '）');
-    }
+    if (foundOff.dir) await ensureMagpie(foundOff.dir);
+    log('该游戏超分已关闭（' + (dis.ok ? dis.action : dis.error) + '）');
     return { skipped: 'game-off' };
   }
 
@@ -605,6 +608,7 @@ async function onLaunch(game, pid, ctx) {
   if (factor.value <= 1.05) {
     log('跳过：源 ' + win.client.w + 'x' + win.client.h + ' ≈ 屏幕 ' + screenW + '，无超分空间');
     notify('这个游戏已经是 ' + win.client.w + 'x' + win.client.h + '（约等于屏幕分辨率），超分没有意义，已自动关闭它的超分', 'warn');
+    if (isRunning()) await stopMagpie();
     const dis = setProfileEnabled(game, false, { magpiePath: c.magpiePath });
     log('已禁用该游戏的 Magpie 自动缩放：' + (dis.ok ? dis.action : dis.error));
     if (typeof c.saveGame === 'function') {
@@ -613,27 +617,43 @@ async function onLaunch(game, pid, ctx) {
     return { skipped: 'native-resolution', client: win.client, screenW };
   }
 
-  // 3) 写 profile（必须早于 Magpie 启动）
+  // 3) 配置要不要写？先干跑一遍判断，避免每次启动都白重启 Magpie
   const modeName = resolveModeName(game, c.modeDefault);
-  const sync = syncProfile(game, { className: win.className, factor, modeName, magpiePath: found.dir });
-  if (!sync.ok) {
-    notify('写 Magpie 配置失败：' + sync.error, 'error');
-    return sync;
+  const profileOpts = { className: win.className, factor, modeName, magpiePath: found.dir };
+  const preview = syncProfile(game, { ...profileOpts, dry: true });
+  if (!preview.ok) {
+    notify('写 Magpie 配置失败：' + preview.error, 'error');
+    return preview;
   }
-  log('profile：' + sync.action);
 
-  // 4) 进程：新写的配置要（重新）启动 Magpie 才生效
-  const wasRunning = isRunning();
-  const changed = sync.action === 'added' || sync.action === 'updated';
+  // 4) 真的要写：必须先停 Magpie —— 它退出时会把内存里的旧配置写回文件，覆盖我们的修改
+  let wasRunning = isRunning();
+  let sync = preview;
+  if (preview.action !== 'exists') {
+    if (wasRunning) {
+      await stopMagpie();
+      wasRunning = false;
+    }
+    sync = syncProfile(game, profileOpts);
+    if (!sync.ok) {
+      notify('写 Magpie 配置失败：' + sync.error, 'error');
+      await ensureMagpie(found.dir);
+      return sync;
+    }
+    log('profile：' + sync.action + '（已先停 Magpie 再写）');
+  } else {
+    log('profile：exists（不动配置）');
+  }
+
+  // 5) 起 Magpie（它只在启动时读配置）
   if (!wasRunning) await ensureMagpie(found.dir);
-  else if (changed) await restartMagpie(found.dir);
-  log('Magpie：' + (wasRunning ? (changed ? '重启以应用新配置（' + sync.action + '）' : '已在运行') : '已拉起'));
+  log('Magpie：' + (wasRunning ? '已在运行（配置未改）' : '已拉起'));
 
-  // 5) 摆正游戏窗口（缩放窗口以源窗口中心为中心）
+  // 6) 摆正游戏窗口（缩放窗口以源窗口中心为中心）
   const centered = centerWindow(pid);
   if (centered && centered.ok && centered.centered) log('已居中：' + JSON.stringify(centered.moved));
 
-  // 6) 结果存回库，下次不再探测
+  // 7) 结果存回库，下次不再探测
   if (typeof c.saveGame === 'function') {
     try { c.saveGame({ upscaleClassName: win.className, upscaleFactor: factor.value }); } catch (_) { /* ignore */ }
   }
