@@ -256,6 +256,13 @@ function buildProfile(defaultProfile, opts) {
 }
 
 /** 只读诊断：给 --upscale-diag 用 */
+/** 数值倍数 → 枚举值（给界面显示用） */
+function enumToFactorValue(en, custom) {
+  const map = { 1: 1.25, 2: 1.5, 3: 1.75, 4: 2, 5: 3 };
+  if (en === FACTOR_CUSTOM) return Number(custom || 0);
+  return map[en] || 0;
+}
+
 function diagnose(opts) {
   const o = opts || {};
   const found = findMagpieDir(o.magpiePath);
@@ -302,7 +309,10 @@ function diagnose(opts) {
         classNameRule: hit.classNameRule,
         autoScale: hit.autoScale,
         scalingMode: hit.scalingMode,
-        factor: hit.initialWindowedScaleFactor
+        modeName: (config && config.scalingModes && config.scalingModes[hit.scalingMode]
+          ? String(config.scalingModes[hit.scalingMode].name || '') : ''),
+        factor: hit.initialWindowedScaleFactor,
+        factorValue: enumToFactorValue(hit.initialWindowedScaleFactor, hit.customInitialWindowedScaleFactor)
       } : null
     };
     if (o.screenWidth && o.captureWidth) {
@@ -1169,6 +1179,7 @@ module.exports = {
   pickModeName,
   resolveModeName,
   enumForValue,
+  enumToFactorValue,
   syncProfile,
   validateMode,
   validateOurModes,

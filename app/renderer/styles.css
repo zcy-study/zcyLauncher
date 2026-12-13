@@ -3351,3 +3351,27 @@ body.privacy .hero-cover:hover img { filter: none; }
 @media (max-width: 720px) {
   .play-upnote { font-size: 11.2px; padding: 4px 9px; }
 }
+
+/* 模型下拉右侧：当前实际档位/倍数 */
+.du-actual {
+  font-size: 11.6px;
+  color: var(--text-3);
+  letter-spacing: .2px;
+  white-space: nowrap;
+}
+.du-actual.is-off { color: rgba(238, 142, 142, .8); }
+@media (max-width: 760px) {
+  .du-actual { width: 100%; padding-left: 2px; }
+}
+
+/* 模型下拉右侧：当前实际档位/倍数 */
+.du-actual {
+  font-size: 11.6px;
+  color: var(--text-3);
+  letter-spacing: .2px;
+  white-space: nowrap;
+}
+.du-actual.is-off { color: rgba(238, 142, 142, .8); }
+@media (max-width: 760px) {
+  .du-actual { width: 100%; padding-left: 2px; }
+}

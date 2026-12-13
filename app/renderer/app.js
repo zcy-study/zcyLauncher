@@ -1359,6 +1359,7 @@ function renderDetail() {
                 <option value="zcy-2x-cunny"${upMode === 'zcy-2x-cunny' ? ' selected' : ''}>稳妥：CuNNy</option>
                 <option value="zcy-2x-anime4k-ul"${upMode === 'zcy-2x-anime4k-ul' ? ' selected' : ''}>锐利：Anime4K UL</option>
               </select>
+              <span class="du-actual" id="duActual">读取中…</span>
             </div>
             <p class="du-hint">${upHint}</p>
           </div>
@@ -1392,6 +1393,29 @@ function renderDetail() {
     </div>`;
 
   loadDetailShots(g.id);
+
+  const actualEl = $('#duActual', el.detail);
+  if (actualEl && g.exePath) {
+    window.api.upscaleGameInfo(g.exePath).then((info) => {
+      const pr = info && info.target && info.target.existingProfile;
+      if (!pr) { actualEl.textContent = '尚未生成配置'; actualEl.title = '首次启动该游戏时自动写入 Magpie'; return; }
+      const names = {
+        auto: '自动',
+        'zcy-2x-cunny': 'CuNNy',
+        'zcy-2x-anime4k-ul': 'Anime4K UL',
+        'zcy-3x-gan': 'GAN x3',
+        'zcy-any-ravu': 'CuNNy+RAVU',
+        anime4k: 'Anime4K',
+        fsr: 'FSR'
+      };
+      const label = names[pr.modeName] || pr.modeName || '未知';
+      const f = Number(pr.factorValue || 0);
+      const factorText = f ? ' · ' + (Math.round(f * 100) / 100) + 'x' : '';
+      actualEl.textContent = (pr.autoScale === 0 ? '实际：已禁用' : '实际：' + label + factorText);
+      actualEl.title = '来自 Magpie 当前配置：' + (pr.modeName || '') + '，倍数 ' + (f || '?');
+      actualEl.classList.toggle('is-off', pr.autoScale === 0);
+    }).catch(() => { actualEl.textContent = ''; });
+  }
 
   const duEnabled = $('#duEnabled', el.detail);
   if (duEnabled) {

@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('api', {
   saveSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
   pickClock: () => ipcRenderer.invoke('clock:pick'),
   upscaleInfo: () => ipcRenderer.invoke('upscale:info'),
+  upscaleGameInfo: (exePath) => ipcRenderer.invoke('upscale:game-info', exePath),
   pickMagpie: () => ipcRenderer.invoke('upscale:pick'),
   resetMagpiePath: () => ipcRenderer.invoke('upscale:reset'),
   installMagpie: () => ipcRenderer.invoke('upscale:install'),

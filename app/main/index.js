@@ -1036,6 +1036,15 @@ handle('upscale:info', () => {
   }
 });
 
+handle('upscale:game-info', (exePath) => {
+  try {
+    const d = upscale.diagnose({ magpiePath: store.settings.upscaleMagpiePath || '', exePath: exePath || '' });
+    return { ok: true, target: d.target || null, magpie: d.magpie || null };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
 handle('upscale:pick', async () => {
   const res = await dialog.showOpenDialog(mainWindow, {
     title: '选择 Magpie.exe',
