@@ -668,14 +668,31 @@ async function onLaunch(game, pid, ctx) {
     return { skipped: 'no-config' };
   }
 
-  // 1) 等游戏窗口（同时拿类名与客户区尺寸）
+  // 1) 等游戏窗口「稳定」：闪过场/开场动画/启动器壳窗口的尺寸都不是最终尺寸，
+  //    必须连续两次采样一致（间隔 600ms）才认，否则会把 1886 宽当成最终客户区。
+  const sig = (w) => (w && w.ok ? [w.className, w.client.w, w.client.h, w.win.w, w.win.h].join('/') : '');
   let win = null;
+  let prevSig = '';
+  let stableHit = 0;
   const deadline = Date.now() + (c.probeTimeout || 15000);
   while (Date.now() < deadline) {
-    win = probeWindow(pid);
-    if (win && win.ok) break;
-    await sleep(400);
+    const cur = probeWindow(pid);
+    const curSig = sig(cur);
+    if (curSig && curSig === prevSig) {
+      stableHit += 1;
+      win = cur;
+      if (stableHit >= 2) break;          // 连续 3 次一致（≈1.2s 稳定）才算定
+    } else {
+      stableHit = 0;
+      if (cur && cur.ok) win = cur;
+    }
+    prevSig = curSig;
+    await sleep(600);
   }
+  // 收尾再采一次，防止正好卡在切换窗口的瞬间
+  const last = probeWindow(pid);
+  if (last && last.ok) win = last;
+
   if (!win || !win.ok) {
     notify('没识别到游戏窗口，本次不超分', 'warn');
     return { skipped: 'no-window', probe: win };
@@ -684,7 +701,24 @@ async function onLaunch(game, pid, ctx) {
 
   // 2) 倍数 = 屏宽 / 客户区宽
   const screenW = (win.screen && win.screen.w) || c.screenWidth || 0;
+  const screenH = (win.screen && win.screen.h) || 0;
   const factor = planFactor(screenW, win.client.w);
+
+  // 客户区已经和屏幕一样大（无边框全屏 / 启动器壳窗口全屏）→ 没有放大空间
+  const fillsScreen = screenW && screenH
+    && win.client.w >= screenW * 0.98 && win.client.h >= screenH * 0.98;
+  if (fillsScreen) {
+    log('跳过：窗口已铺满 ' + win.client.w + 'x' + win.client.h + '（屏幕 ' + screenW + 'x' + screenH + '）');
+    notify('这个游戏是 ' + win.client.w + 'x' + win.client.h + ' 全屏运行，没有超分空间，已跳过', 'warn');
+    if (isRunning()) await stopMagpie();
+    const dis0 = setProfileEnabled(game, false, { magpiePath: c.magpiePath });
+    log('已禁用该游戏的 Magpie 自动缩放：' + (dis0.ok ? dis0.action : dis0.error));
+    if (typeof c.saveGame === 'function') {
+      try { c.saveGame({ upscale: 'off', upscaleClassName: win.className, upscaleFactor: 1 }); } catch (_) { /* ignore */ }
+    }
+    return { skipped: 'fills-screen', client: win.client };
+  }
+
   log('倍数：' + factor.value + '（enum ' + factor.enum + '）');
 
   // 源已经是屏幕分辨率（4K 全屏的 Unity 游戏等）：超分没意义，
