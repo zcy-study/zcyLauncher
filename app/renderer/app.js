@@ -280,6 +280,11 @@ async function init() {
 function bindEvents() {
   bindLock();
   // 只绑定带 data-view 的导航项，避免侧边栏里的其它按钮（如 GitHub 入口）被当成切页
+  const advUpscaleBtn = $('#advUpscale');
+  if (advUpscaleBtn) advUpscaleBtn.addEventListener('click', () => switchView('upscale'));
+  const backAdvBtn = $('#btnBackAdvanced');
+  if (backAdvBtn) backAdvBtn.addEventListener('click', () => switchView('advanced'));
+
   $$('.nav-item[data-view]').forEach((btn) => btn.addEventListener('click', () => {
     if (!btn.dataset.view) return;
     if (btn.dataset.view === 'shots') shotsGameId = null;
@@ -521,6 +526,8 @@ function applyLayout() {
   $('#view-settings').classList.toggle('hidden', view !== 'settings');
   const advView = $('#view-advanced');
   if (advView) advView.classList.toggle('hidden', view !== 'advanced');
+  const upView = $('#view-upscale');
+  if (upView) upView.classList.toggle('hidden', view !== 'upscale');
   $('#view-shots').classList.toggle('hidden', view !== 'shots');
   if (el.cleared) el.cleared.classList.toggle('hidden', view !== 'cleared');
 
@@ -528,7 +535,8 @@ function applyLayout() {
     : view === 'stats' ? '统计'
     : view === 'shots' ? '截图'
     : view === 'cleared' ? '通关'
-    : view === 'advanced' ? '高级' : '设置';
+    : view === 'advanced' ? '高级'
+    : view === 'upscale' ? '超分辨率' : '设置';
   $('#btnAdd').classList.toggle('hidden', !isLib);
   $('#btnLayout').classList.toggle('hidden', !isLib);
   el.search.closest('.search').classList.toggle('hidden', !isLib || heroMode);
@@ -557,7 +565,9 @@ function switchView(next) {
   if (content && view) scrollMemory[view] = content.scrollTop;
 
   view = next;
-  $$('.nav-item').forEach((b) => b.classList.toggle('is-active', b.dataset.view === next));
+  const navOfView = { upscale: 'advanced' };            // 子页 → 所属一级菜单
+  const navKey = navOfView[next] || next;
+  $$('.nav-item').forEach((b) => b.classList.toggle('is-active', b.dataset.view === navKey));
   applyLayout();
 
   if (content) content.scrollTop = scrollMemory[next] || 0;
