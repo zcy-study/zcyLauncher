@@ -582,6 +582,7 @@ function switchView(next) {
 
   view = next;
   if (next === 'upscale') { bindUpscaleForm(); syncUpscaleForm(); }
+  if (next === 'advanced') syncAdvancedStatus();
   const navOfView = { upscale: 'advanced' };            // 子页 → 所属一级菜单
   const navKey = navOfView[next] || next;
   $$('.nav-item').forEach((b) => b.classList.toggle('is-active', b.dataset.view === navKey));
@@ -2765,6 +2766,31 @@ async function syncUpscaleForm() {
     }
   } catch (err) {
     hint.textContent = '检测失败：' + err.message;
+  }
+}
+
+async function syncAdvancedStatus() {
+  const el = $('#advUpscaleStatus');
+  if (!el) return;
+  const st = state.settings || {};
+  if (st.upscaleEnabled === false) {
+    el.textContent = '未开启';
+    el.className = 'adv-card-status is-off';
+    return;
+  }
+  try {
+    const info = await window.api.upscaleInfo();
+    const found = info && info.magpie && info.magpie.source && info.magpie.source !== 'not-found';
+    if (!found) {
+      el.textContent = '未安装';
+      el.className = 'adv-card-status is-warn';
+    } else {
+      el.textContent = '已开启';
+      el.className = 'adv-card-status is-on';
+    }
+  } catch (_) {
+    el.textContent = '';
+    el.className = 'adv-card-status';
   }
 }
 

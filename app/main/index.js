@@ -1064,7 +1064,8 @@ handle('upscale:install', async () => {
   try {
     const r = await upscale.installMagpie({ onProgress: send });
     if (r && r.ok) {
-      store.updateSettings({ upscaleMagpiePath: r.exe });
+      // 装好即默认打开总开关：用户装它就是为了用
+      store.updateSettings({ upscaleMagpiePath: r.exe, upscaleEnabled: true });
       pushState();
     }
     return r;
