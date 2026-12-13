@@ -699,6 +699,73 @@ function displayPhysicalWidth() {
   }
 }
 
+/* ---------------- 屏幕中央浮层提示 ---------------- */
+
+let centerNoticeWin = null;
+let centerNoticeTimer = null;
+
+function closeCenterNotice() {
+  if (centerNoticeTimer) { clearTimeout(centerNoticeTimer); centerNoticeTimer = null; }
+  if (centerNoticeWin && !centerNoticeWin.isDestroyed()) {
+    try { centerNoticeWin.destroy(); } catch (_) { /* ignore */ }
+  }
+  centerNoticeWin = null;
+}
+
+/** 在屏幕正中弹一个不吃焦点、不挡鼠标的浮层，ms 毫秒后自动消失 */
+function showCenterNotice(text, ms) {
+  if (app.isQuitting) return;
+  closeCenterNotice();
+  const display = screen.getPrimaryDisplay();
+  const b = display.bounds;
+  const w = 760;
+  const h = 140;
+  centerNoticeWin = new BrowserWindow({
+    width: w,
+    height: h,
+    x: Math.round(b.x + (b.width - w) / 2),
+    y: Math.round(b.y + (b.height - h) / 2),
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: false,
+    hasShadow: false,
+    show: false,
+    webPreferences: { backgroundThrottling: false }
+  });
+  centerNoticeWin.setAlwaysOnTop(true, 'screen-saver');
+  try { centerNoticeWin.setIgnoreMouseEvents(true); } catch (_) { /* ignore */ }
+  try { centerNoticeWin.setFocusable(false); } catch (_) { /* ignore */ }
+
+  const html = `<!doctype html><meta charset="utf-8"><style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+.wrap{height:100%;display:flex;align-items:center;justify-content:center;
+  font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+.box{background:rgba(16,16,18,.9);border:1px solid rgba(232,179,76,.5);
+  color:#f2e5c6;padding:20px 34px;border-radius:18px;font-size:21px;letter-spacing:.4px;
+  box-shadow:0 16px 48px rgba(0,0,0,.55);display:flex;gap:14px;align-items:center;
+  animation:fade .2s ease-out both}
+.dot{width:10px;height:10px;border-radius:50%;background:#e8b34c;box-shadow:0 0 14px #e8b34c;
+  animation:pulse 1.05s ease-in-out infinite}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:.3}50%{opacity:1}}
+</style><div class="wrap"><div class="box"><span class="dot"></span><span>${text}</span></div></div>`;
+
+  centerNoticeWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  centerNoticeWin.once('ready-to-show', () => {
+    if (!centerNoticeWin) return;
+    centerNoticeWin.showInactive();
+  });
+  centerNoticeWin.on('closed', () => { centerNoticeWin = null; });
+  centerNoticeTimer = setTimeout(closeCenterNotice, ms || 4200);
+}
+
 handle('shot:status', () => ({  enabled: !!store.settings.screenshotEnabled,
   mouse: mouseHook.available(),
   mouseButton: store.settings.screenshotMouse,
@@ -722,6 +789,10 @@ handle('game:launch', (id) => {
   if (res.ok) {
     pushState();
     toast('已启动：' + game.name);
+    // 超分提示要“点下就出现”，所以放在最前面，不等探测
+    const upOn = store.settings.upscaleEnabled !== false
+      && String(game.upscale || '').toLowerCase() !== 'off';
+    if (upOn) showCenterNotice('已开启超分 · 正在识别游戏窗口 · 约 3 秒后自动铺满 4K', 6000);
     if (store.settings.launchClock) launchClock();
     // 超分：异步做，不挡游戏启动（整套流程见 main/upscale.js）
     upscale.onLaunch(game, res.pid, {
@@ -738,7 +809,8 @@ handle('game:launch', (id) => {
           try { tray.displayBalloon({ title: 'zcyGal 超分', content: m }); } catch (_) { /* ignore */ }
         }
       },
-      saveGame: (patch) => store.updateGame(game.id, patch)
+      saveGame: (patch) => store.updateGame(game.id, patch),
+      closeNotice: closeCenterNotice
     }).catch((err) => logLine('[upscale] 失败：' + err.message));
 
     if (store.settings.minimizeOnLaunch && mainWindow) {
@@ -985,6 +1057,7 @@ tracker.on('ended', (info) => {
   }
   // 进程真的没了才关时钟；手动停止或启动失败不动它
   const reallyOver = info.reason === 'exited' || info.reason === 'crash';
+  if (reallyOver) closeCenterNotice();
   if (reallyOver && store.settings.closeClockOnExit) {
     closeClock();
   }
@@ -1077,7 +1150,7 @@ function runScreenshotMode() {
 // 注意：命令行工具的调用必须把 app 目录放在最前面，
 // 例如 runtime\zcyGal.exe <仓库>\app --cropimg in.png out.png 0,0,100,100 1
 // 否则 Electron 会把第一个非开关参数当成应用入口（把 png 当模块加载 → ERR_UNKNOWN_FILE_EXTENSION）。
-const CLI_FLAGS = ['--mkshortcut', '--readshortcut', '--mkicon', '--mkavatar', '--cropimg', '--testclock', '--shot', '--upscale-diag', '--upscale-test'];
+const CLI_FLAGS = ['--mkshortcut', '--readshortcut', '--mkicon', '--mkavatar', '--cropimg', '--testclock', '--shot', '--upscale-diag', '--upscale-test', '--notice-test'];
 const isCli = CLI_FLAGS.some((flag) => process.argv.includes(flag));
 
 if (isCli) {
@@ -1229,6 +1302,16 @@ function handleCli() {
       app.isQuitting = true;
       app.quit();
     })();
+    return true;
+  }
+
+  const ntIdx = process.argv.indexOf('--notice-test');
+  if (ntIdx >= 0) {
+    const text = process.argv[ntIdx + 1] || '已开启超分 · 正在识别游戏窗口 · 约 3 秒后自动铺满 4K';
+    const ms = Number(process.argv[ntIdx + 2] || 5000);
+    showCenterNotice(text, ms);
+    console.log('[notice-test] 已显示，' + ms + 'ms 后退出：' + text);
+    setTimeout(() => { app.isQuitting = true; app.quit(); }, ms + 400);
     return true;
   }
 

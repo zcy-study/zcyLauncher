@@ -678,6 +678,7 @@ async function onLaunch(game, pid, ctx) {
   const c = ctx || {};
   const log = typeof c.log === 'function' ? c.log : () => {};
   const notify = typeof c.notify === 'function' ? c.notify : () => {};
+  const closeNotice = typeof c.closeNotice === 'function' ? c.closeNotice : () => {};
 
   if (c.enabled === false) return { skipped: 'disabled' };
 
@@ -750,6 +751,7 @@ async function onLaunch(game, pid, ctx) {
   const fillsScreen = screenW && screenH
     && win.client.w >= screenW * 0.98 && win.client.h >= screenH * 0.98;
   if (fillsScreen) {
+    closeNotice();
     log('跳过：窗口已铺满 ' + win.client.w + 'x' + win.client.h + '（屏幕 ' + screenW + 'x' + screenH + '）');
     notify('这个游戏是 ' + win.client.w + 'x' + win.client.h + ' 全屏运行，没有超分空间，已跳过', 'warn');
     if (isRunning()) await stopMagpie();
@@ -777,9 +779,6 @@ async function onLaunch(game, pid, ctx) {
     }
     return { skipped: 'native-resolution', client: win.client, screenW };
   }
-
-  // 给用户一个提示：超分已接手，别把窗口关掉/最小化
-  notify('已开启超分：请保持游戏窗口模式，约 3~5 秒后自动放大到全屏', 'ok');
 
   // 2.5) 非整数倍数时，把游戏窗口吸到整数倍的标准尺寸（只差 ±400px 才做）
   if (!fillsScreen && factor.auto === false && Math.abs(factor.value - Math.round(factor.value)) > 0.02) {
@@ -849,6 +848,7 @@ async function onLaunch(game, pid, ctx) {
     const al = alignScalingWindow();
     if (al && al.ok) {
       log('缩放窗口已对齐：' + JSON.stringify(al.after || al.target));
+      closeNotice();
       break;
     }
     if (al && al.error && al.error !== 'no-scaling-window' && al.error !== 'no-magpie') {
