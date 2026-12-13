@@ -28,6 +28,11 @@ const DEFAULT_SETTINGS = {
   defaultTrackMode: 'folder',
   defaultInitialDelay: 6000,
   autoFetchCover: true,
+  // 超分（Magpie）：
+  upscaleEnabled: true,        // 总开关
+  upscaleMagpiePath: '',       // Magpie.exe 路径，空=自动找
+  upscaleAutoStop: true,       // 没有活跃会话时停掉 Magpie
+  upscaleDefault: 'auto',      // 新游戏默认档位：auto | off | anime4k | fsr
   blurCovers: false
 };
 
@@ -219,6 +224,9 @@ class Store {
       clearSave: 'local',
       notes: '',
       tags: [],
+      upscale: null,            // null=继承 upscaleDefault；'off'=不超分；否则档位名
+      upscaleClassName: '',     // 探测到的窗口类名（写入 Magpie profile 用）
+      upscaleFactor: 0,         // 初始窗口化倍数（0=未算过）
       addedAt: now,
       updatedAt: now
     };
@@ -235,6 +243,7 @@ class Store {
       'name', 'originalName', 'exePath', 'workDir', 'engine', 'cover',
       'developer', 'released', 'vndbId', 'trackMode', 'trackValue',
       'initialDelay', 'status', 'clearSave', 'tier', 'clearedAt', 'notes', 'tags', 'coverVersion',
+      'upscale', 'upscaleClassName', 'upscaleFactor',
       'totalSeconds', 'launchCount', 'firstPlayedAt', 'lastPlayedAt'
     ];
     for (const key of allowed) {

@@ -18,11 +18,12 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 
 const MAGPIE_EXE = 'Magpie.exe';
 const CONFIG_DIR = 'config';
 const CONFIG_FILE = 'config.json';
+const WINPROBE = path.join(__dirname, 'winprobe.ps1');
 
 // Profile.h: enum class InitialWindowedScaleFactor { Auto, x1_25, x1_5, x1_75, x2, x3, Custom }
 const FACTOR_ENUM = [
@@ -319,6 +320,239 @@ function writeConfig(configPath, config) {
   return backup;
 }
 
+/* ---------------- P1：进程托管 / 窗口 / 写配置 ---------------- */
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function magpiePids() {
+  try {
+    const out = execFileSync('tasklist', ['/FI', 'IMAGENAME eq Magpie.exe', '/FO', 'CSV', '/NH'],
+      { encoding: 'utf8', windowsHide: true, timeout: 5000 });
+    return Array.from(out.matchAll(/"Magpie\.exe"\s*,\s*"?(\d+)"/gi)).map((m) => Number(m[1]));
+  } catch (_) {
+    return [];
+  }
+}
+
+function isRunning() {
+  return magpiePids().length > 0;
+}
+
+/** 调 winprobe.ps1，解析它输出的单行 JSON */
+function runProbe(args, timeout) {
+  try {
+    const out = execFileSync('powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', WINPROBE, ...args],
+      { encoding: 'utf8', windowsHide: true, timeout: timeout || 15000 });
+    const i = out.indexOf('{');
+    if (i < 0) return { ok: false, error: 'probe-no-json' };
+    return JSON.parse(out.slice(i));
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+/** 探测某进程的主窗口 */
+function probeWindow(pid) {
+  return runProbe(['-TargetPid', String(pid)]);
+}
+
+/** 按进程名探测（hide=true 顺手把它的窗口藏起来） */
+function probeByExe(exeName, hide) {
+  const args = ['-ExeName', exeName];
+  if (hide) args.push('-Hide');
+  return runProbe(args);
+}
+
+/** 把某进程主窗口移到屏幕正中 */
+function centerWindow(pid) {
+  return runProbe(['-TargetPid', String(pid), '-Center']);
+}
+
+/** 拉起 Magpie（detached），并把它的窗口藏到托盘，免得每次启动抢焦点 */
+async function ensureMagpie(dir) {
+  if (!dir) return { started: false, error: '没有 Magpie 目录' };
+  if (isRunning()) return { started: false };
+  const exe = path.join(dir, MAGPIE_EXE);
+  if (!isFile(exe)) return { started: false, error: '找不到 ' + exe };
+  const child = spawn(exe, [], { cwd: dir, detached: true, stdio: 'ignore' });
+  child.on('error', () => { /* ignore */ });
+  try { child.unref(); } catch (_) { /* ignore */ }
+
+  for (let i = 0; i < 30; i++) {
+    await sleep(200);
+    if (isRunning()) break;
+  }
+  await sleep(700); // 等它读完配置
+  try { probeByExe('Magpie', true); } catch (_) { /* 藏窗口失败无所谓 */ }
+  return { started: true };
+}
+
+/** 停 Magpie：先礼貌关（让它存盘），2.5 秒不退再强杀 */
+async function stopMagpie() {
+  const pids = magpiePids();
+  if (!pids.length) return { ok: true, stopped: 0 };
+  for (const pid of pids) {
+    try { execFileSync('taskkill', ['/PID', String(pid)], { windowsHide: true, timeout: 5000 }); } catch (_) { /* ignore */ }
+  }
+  for (let i = 0; i < 8; i++) {
+    await sleep(300);
+    if (!isRunning()) return { ok: true, stopped: pids.length };
+  }
+  for (const pid of magpiePids()) {
+    try { execFileSync('taskkill', ['/F', '/PID', String(pid)], { windowsHide: true, timeout: 5000 }); } catch (_) { /* ignore */ }
+  }
+  await sleep(400);
+  return { ok: !isRunning(), stopped: pids.length, forced: true };
+}
+
+async function restartMagpie(dir) {
+  await stopMagpie();
+  return ensureMagpie(dir);
+}
+
+/** 档位解析：game.upscale 优先；'auto' 按引擎；兜底 anime4k */
+function resolveModeName(game, defaultMode) {
+  const own = String((game && game.upscale) || '').toLowerCase();
+  if (own && own !== 'auto') return own;
+  const pick = String(defaultMode || 'auto').toLowerCase();
+  if (pick && pick !== 'auto') return pick;
+  const engine = String((game && game.engine) || '').toLowerCase();
+  if (engine === 'unity') return 'fsr';
+  return 'anime4k';
+}
+
+/** 数值倍数 → Magpie 枚举（对不上就用自定义） */
+function enumForValue(value) {
+  const v = Number(value || 0);
+  for (const [fv, en] of FACTOR_ENUM) {
+    if (Math.abs(v - fv) < 0.01) return { enum: en, value: fv, custom: null };
+  }
+  return { enum: FACTOR_CUSTOM, value: v, custom: v };
+}
+
+/**
+ * 确保 config 里存在该游戏的 profile。已存在就原样保留（尊重手调）。
+ * opts: { className, factor, modeName, magpiePath, configPath(测试用) }
+ */
+function syncProfile(game, opts) {
+  const o = opts || {};
+  const found = findMagpieDir(o.magpiePath);
+  if (!found.dir) return { ok: false, error: '找不到 Magpie' };
+  const cfgPath = o.configPath || resolveConfigPath(found.dir).path;
+  if (!cfgPath) return { ok: false, error: 'Magpie 还没生成配置（先启动一次 Magpie）' };
+
+  const cfg = readConfig(cfgPath);
+  if (!cfg || cfg.__parseError) {
+    return { ok: false, error: '配置解析失败' + (cfg && cfg.__parseError ? '：' + cfg.__parseError : '') };
+  }
+
+  const exePath = normPath(game.exePath);
+  const exist = findProfile(cfg, exePath);
+  if (exist) return { ok: true, action: 'exists', configPath: cfgPath, className: exist.classNameRule };
+
+  const modeName = o.modeName || 'anime4k';
+  const modeIdx = modeIndex(cfg, modeName);
+  if (modeIdx < 0) return { ok: false, error: 'Magpie 配置里没有档位 ' + modeName };
+
+  const factor = o.factor || { enum: 0 };
+  const base = Array.isArray(cfg.profiles) && cfg.profiles[0] ? cfg.profiles[0] : {};
+  const prof = buildProfile(base, {
+    name: 'zcygal:' + (game.id || 'game'),
+    exePath,
+    className: o.className,
+    scalingMode: modeIdx,
+    factor
+  });
+  cfg.profiles.push(prof);
+  const backup = writeConfig(cfgPath, cfg);
+  return { ok: true, action: 'added', configPath: cfgPath, backup, scalingMode: modeIdx, factor: factor.value };
+}
+
+/**
+ * 点「开始游戏」之后的一整套（异步，不挡游戏启动）
+ * ctx: { magpiePath, screenWidth, modeDefault, enabled, saveGame(patch), notify(msg,kind), log(msg), probeTimeout }
+ */
+async function onLaunch(game, pid, ctx) {
+  const c = ctx || {};
+  const log = typeof c.log === 'function' ? c.log : () => {};
+  const notify = typeof c.notify === 'function' ? c.notify : () => {};
+
+  if (c.enabled === false) return { skipped: 'disabled' };
+  if (String((game && game.upscale) || '').toLowerCase() === 'off') return { skipped: 'game-off' };
+
+  const found = findMagpieDir(c.magpiePath);
+  if (!found.dir) {
+    notify('没找到 Magpie，本次不超分（设置里可指定 Magpie.exe 路径）', 'warn');
+    return { skipped: 'no-magpie' };
+  }
+  log('Magpie 目录：' + found.dir);
+
+  if (!resolveConfigPath(found.dir).path) {
+    notify('Magpie 还没生成过配置，请先手动启动一次 Magpie', 'warn');
+    return { skipped: 'no-config' };
+  }
+
+  // 1) 等游戏窗口（同时拿类名与客户区尺寸）
+  let win = null;
+  const deadline = Date.now() + (c.probeTimeout || 15000);
+  while (Date.now() < deadline) {
+    win = probeWindow(pid);
+    if (win && win.ok) break;
+    await sleep(400);
+  }
+  if (!win || !win.ok) {
+    notify('没识别到游戏窗口，本次不超分', 'warn');
+    return { skipped: 'no-window', probe: win };
+  }
+  log('窗口：' + win.className + ' 客户区 ' + win.client.w + 'x' + win.client.h + ' @ ' + win.win.x + ',' + win.win.y);
+
+  // 2) 倍数 = 屏宽 / 客户区宽
+  const screenW = (win.screen && win.screen.w) || c.screenWidth || 0;
+  const factor = planFactor(screenW, win.client.w);
+  log('倍数：' + factor.value + '（enum ' + factor.enum + '）');
+
+  // 3) 写 profile（必须早于 Magpie 启动）
+  const modeName = resolveModeName(game, c.modeDefault);
+  const sync = syncProfile(game, { className: win.className, factor, modeName, magpiePath: found.dir });
+  if (!sync.ok) {
+    notify('写 Magpie 配置失败：' + sync.error, 'error');
+    return sync;
+  }
+  log('profile：' + sync.action);
+
+  // 4) 进程：新写的配置要（重新）启动 Magpie 才生效
+  const wasRunning = isRunning();
+  if (!wasRunning) await ensureMagpie(found.dir);
+  else if (sync.action === 'added') await restartMagpie(found.dir);
+  log('Magpie：' + (wasRunning ? (sync.action === 'added' ? '重启以应用新配置' : '已在运行') : '已拉起'));
+
+  // 5) 摆正游戏窗口（缩放窗口以源窗口中心为中心）
+  const centered = centerWindow(pid);
+  if (centered && centered.ok && centered.centered) log('已居中：' + JSON.stringify(centered.moved));
+
+  // 6) 结果存回库，下次不再探测
+  if (typeof c.saveGame === 'function') {
+    try { c.saveGame({ upscaleClassName: win.className, upscaleFactor: factor.value }); } catch (_) { /* ignore */ }
+  }
+
+  return {
+    ok: true,
+    className: win.className,
+    factor: factor.value,
+    mode: modeName,
+    sync: sync.action,
+    centered: !!(centered && centered.ok && centered.centered)
+  };
+}
+
+/** 会话都结束后停 Magpie */
+async function maybeStop(autoStop, activeSessions) {
+  if (autoStop === false) return { skipped: 'auto-stop-off' };
+  if (activeSessions > 0) return { skipped: 'active-sessions' };
+  return stopMagpie();
+}
+
 module.exports = {
   MODE_ALIASES,
   normPath,
@@ -333,5 +567,18 @@ module.exports = {
   planFactor,
   buildProfile,
   diagnose,
-  writeConfig
+  writeConfig,
+  magpiePids,
+  isRunning,
+  probeWindow,
+  probeByExe,
+  centerWindow,
+  ensureMagpie,
+  stopMagpie,
+  restartMagpie,
+  resolveModeName,
+  enumForValue,
+  syncProfile,
+  onLaunch,
+  maybeStop
 };

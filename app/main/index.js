@@ -33,6 +33,7 @@ const metadata = require('./metadata');
 const { buildIco, buildAvatar } = require('./icon');
 const shots = require('./shots');
 const mouseHook = require('./uiohook');
+const upscale = require('./upscale');
 
 /* ---------------- 路径 ---------------- */
 
@@ -688,6 +689,16 @@ handle('shot:reveal', (gameId) => {
   return { ok: true, dir };
 });
 
+/** 主屏物理宽度（Magpie 的超分倍数按物理像素算） */
+function displayPhysicalWidth() {
+  try {
+    const d = screen.getPrimaryDisplay();
+    return Math.round(d.size.width * d.scaleFactor);
+  } catch (_) {
+    return 0;
+  }
+}
+
 handle('shot:status', () => ({  enabled: !!store.settings.screenshotEnabled,
   mouse: mouseHook.available(),
   mouseButton: store.settings.screenshotMouse,
@@ -703,6 +714,17 @@ handle('game:launch', (id) => {
     pushState();
     toast('已启动：' + game.name);
     if (store.settings.launchClock) launchClock();
+    // 超分：异步做，不挡游戏启动（整套流程见 main/upscale.js）
+    upscale.onLaunch(game, res.pid, {
+      magpiePath: store.settings.upscaleMagpiePath || '',
+      screenWidth: displayPhysicalWidth(),
+      modeDefault: store.settings.upscaleDefault || 'auto',
+      enabled: store.settings.upscaleEnabled !== false,
+      log: (m) => logLine('[upscale] ' + m),
+      notify: (m, kind) => toast(m, kind || 'warn'),
+      saveGame: (patch) => store.updateGame(game.id, patch)
+    }).catch((err) => logLine('[upscale] 失败：' + err.message));
+
     if (store.settings.minimizeOnLaunch && mainWindow) {
       // 收进托盘，别让启动器挡着游戏；要不要提示由「启动之后」里的子开关决定
       const wantNotice = !!store.settings.minimizeOnLaunchNotice;
@@ -949,6 +971,14 @@ tracker.on('ended', (info) => {
   const reallyOver = info.reason === 'exited' || info.reason === 'crash';
   if (reallyOver && store.settings.closeClockOnExit) {
     closeClock();
+  }
+  // 没有活跃会话时停掉 Magpie：延迟 1.5s 复核，避开「壳程序退出但本体还在」的误判
+  if (reallyOver) {
+    setTimeout(() => {
+      upscale.maybeStop(store.settings.upscaleAutoStop !== false, tracker.getRuntime().length)
+        .then((r) => { if (r && r.stopped) logLine('[upscale] 已停 Magpie（' + r.stopped + ' 个进程）'); })
+        .catch((err) => logLine('[upscale] 停止失败：' + err.message));
+    }, 1500);
   }
   // 游戏结束后把启动器叫回来（和「启动后收进托盘」配套）
   if (reallyOver && store.settings.showOnGameExit && mainWindow && !mainWindow.isDestroyed()) {
