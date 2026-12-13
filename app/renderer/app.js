@@ -1259,6 +1259,7 @@ function renderDetail() {
   const upLocked = !upGlobal || !upPerGame;
   const upMode = (!upModeRaw || upModeRaw === 'auto') ? 'auto' : upModeRaw;
   const upEffectiveOff = !upGlobal || upOff;   // 全局关 或 本游戏关 → 实际不生效
+  const upEffectiveOn = !upEffectiveOff;
   const modeNames = {
     auto: '自动（按窗口尺寸选）',
     'zcy-2x-cunny': '稳妥：CuNNy',
@@ -1335,6 +1336,7 @@ function renderDetail() {
                  <span class="play-note">本次已 ${fmtClock(run.seconds)}（${run.waiting ? '等待进程' : '计时中'}）</span>`
               : `<button class="btn-play" data-act="launch">${ICON.play} ${playLabel}</button>
                  ${(g.totalSeconds || 0) > 0 ? '' : '<span class="play-note">还没开始玩，启动后会自动记录时长</span>'}`}
+            ${upEffectiveOn ? `<span class="play-upnote"><i class="play-upnote-dot"></i>已开启超分辨率 · 请将游戏设为窗口模式，全屏下不生效</span>` : ''}
           </div>
           <div class="stat-strip">
             <div><span>累计时长</span><b>${totalText}</b></div>
