@@ -668,6 +668,12 @@ async function onLaunch(game, pid, ctx) {
     return { skipped: 'no-config' };
   }
 
+  // Unity 游戏的开场小窗口常稳定存在几秒才切全屏，先多等一会儿再量
+  if (String((game && game.engine) || '').toLowerCase() === 'unity') {
+    log('Unity 引擎：等 4s 让窗口进入最终状态');
+    await sleep(4000);
+  }
+
   // 1) 等游戏窗口「稳定」：闪过场/开场动画/启动器壳窗口的尺寸都不是最终尺寸，
   //    必须连续两次采样一致（间隔 600ms）才认，否则会把 1886 宽当成最终客户区。
   const sig = (w) => (w && w.ok ? [w.className, w.client.w, w.client.h, w.win.w, w.win.h].join('/') : '');
@@ -790,6 +796,11 @@ async function onLaunch(game, pid, ctx) {
     try { c.saveGame({ upscaleClassName: win.className, upscaleFactor: factor.value }); } catch (_) { /* ignore */ }
   }
 
+  // 8) 后台复核：Unity 等可能 3~8 秒后才切全屏/改尺寸
+  verifyLater(game, pid, { client: win.client }, c)
+    .then((r) => { if (r && r.action) log('复核结果：' + r.action); })
+    .catch((err) => log('复核失败：' + err.message));
+
   return {
     ok: true,
     className: win.className,
@@ -798,6 +809,78 @@ async function onLaunch(game, pid, ctx) {
     sync: sync.action,
     centered: !!(centered && centered.ok && centered.centered)
   };
+}
+
+/**
+ * 启动后复核窗口：Unity 这类游戏常先开一个稳定的小窗口，几秒后才切全屏，
+ * 「启动前探测」量不到最终尺寸。所以在缩放开始后 4s / 9s 各看一次：
+ *   - 变成铺满屏幕 → 关掉该游戏超分（标 off + 禁用 profile）
+ *   - 尺寸变了但仍可超分 → 按新倍数重写 profile 并重启 Magpie 重缩
+ */
+async function verifyLater(game, pid, used, ctx) {
+  const c = ctx || {};
+  const log = typeof c.log === 'function' ? c.log : () => {};
+  const notify = typeof c.notify === 'function' ? c.notify : () => {};
+
+  const settle = async (ms) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) await sleep(Math.min(600, end - Date.now()));
+  };
+
+  let elapsed = 0;
+  for (const step of [4000, 5000]) {
+    await settle(step);
+    elapsed += step;
+
+    const w = probeWindow(pid);
+    if (!w || !w.ok) return { skipped: 'no-window' };
+
+    const sameW = Math.abs((w.client && w.client.w) - used.client.w) <= 2;
+    const sameH = Math.abs((w.client && w.client.h) - used.client.h) <= 2;
+    if (sameW && sameH) {
+      if (elapsed >= 9000) return { skipped: 'unchanged' };
+      continue;
+    }
+
+    const screenW = (w.screen && w.screen.w) || 0;
+    const screenH = (w.screen && w.screen.h) || 0;
+    const fills = screenW && screenH && w.client.w >= screenW * 0.98 && w.client.h >= screenH * 0.98;
+    log('复核：窗口 ' + used.client.w + 'x' + used.client.h + ' → ' + w.client.w + 'x' + w.client.h + (fills ? '（全屏）' : ''));
+
+    const dir = findMagpieDir(c.magpiePath).dir;
+    if (fills) {
+      if (isRunning()) await stopMagpie();
+      setProfileEnabled(game, false, { magpiePath: c.magpiePath });
+      if (typeof c.saveGame === 'function') {
+        try { c.saveGame({ upscale: 'off', upscaleClassName: w.className, upscaleFactor: 1 }); } catch (_) { /* ignore */ }
+      }
+      notify('游戏切到全屏后无法超分，已自动关闭它的超分', 'warn');
+      return { ok: true, action: 'disabled-fullscreen' };
+    }
+
+    const factor = planFactor(screenW, w.client.w);
+    if (factor.value <= 1.05) {
+      if (isRunning()) await stopMagpie();
+      setProfileEnabled(game, false, { magpiePath: c.magpiePath });
+      if (typeof c.saveGame === 'function') {
+        try { c.saveGame({ upscale: 'off', upscaleClassName: w.className, upscaleFactor: 1 }); } catch (_) { /* ignore */ }
+      }
+      notify('窗口已接近屏幕分辨率，超分没有意义，已关闭', 'warn');
+      return { ok: true, action: 'disabled-native' };
+    }
+
+    const modeName = resolveModeName(game, c.modeDefault, factor.value);
+    if (isRunning()) await stopMagpie();
+    const sync = syncProfile(game, { className: w.className, factor, modeName, magpiePath: c.magpiePath });
+    if (dir) await ensureMagpie(dir);
+    if (typeof c.saveGame === 'function') {
+      try { c.saveGame({ upscaleClassName: w.className, upscaleFactor: factor.value }); } catch (_) { /* ignore */ }
+    }
+    log('复核：已按新尺寸重写（' + factor.value + 'x / ' + modeName + ' / ' + (sync.ok ? sync.action : sync.error) + '）');
+    notify('窗口尺寸变了，已按 ' + factor.value + 'x 重新超分', 'ok');
+    return { ok: true, action: 'retuned', factor: factor.value, mode: modeName };
+  }
+  return { skipped: 'unchanged' };
 }
 
 /** 会话都结束后停 Magpie */
@@ -842,5 +925,6 @@ module.exports = {
   validateOurModes,
   setProfileEnabled,
   onLaunch,
+  verifyLater,
   maybeStop
 };
