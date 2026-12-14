@@ -35,7 +35,8 @@ jobs:
       - name: 从 CHANGELOG 提取对应段落
         run: |
           VERSION="${{ steps.tag.outputs.version }}"
-          awk -v v="## [$VERSION]" 'index($0,v)==1{f=1;next} f&&/^## \[/{exit} f' CHANGELOG.md > NOTES.md
+          awk -v v="## [$VERSION]" 'index($0,v)==1{f=1;next} f&&/^## \[/{exit} f' CHANGELOG.md \
+            | sed '/./,$!d' > NOTES.md
           if [ ! -s NOTES.md ]; then
             printf '这一版没有在 CHANGELOG.md 里找到对应段落，详见仓库提交记录。\n' > NOTES.md
           fi
@@ -48,7 +49,8 @@ jobs:
           TAG="${{ steps.tag.outputs.tag }}"
           VERSION="${{ steps.tag.outputs.version }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG 已存在，跳过"
+            echo "Release $TAG 已存在，按最新 CHANGELOG 更新正文"
+            gh release edit "$TAG" --title "$VERSION" --notes-file NOTES.md
           else
             gh release create "$TAG" --title "$VERSION" --notes-file NOTES.md --verify-tag
           fi

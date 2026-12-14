@@ -23,6 +23,20 @@ Electron + 原生 JavaScript（主进程 / 渲染进程都是 CommonJS，无框�
 - 默认关闭；装好后自动开启。每个游戏可以在它的详情页单独开关、单独选模型
 - 游戏要跑在**窗口模式**（无边框全屏也算全屏，不生效）
 
+## 发版
+
+改 `app/package.json`（和 `package-lock.json`）的版本号 → 在 `CHANGELOG.md` 顶部加一段
+`## [x.y.z] - YYYY-MM-DD` → commit → 打 tag 推上去：
+
+```bash
+git tag -a v1.9.0 -m "v1.9.0：一句话说明"
+git push origin main --follow-tags
+```
+
+`.github/workflows/release.yml` 会在 tag 推送后自动建 Release（用仓库自带的 `GITHUB_TOKEN`，
+不需要额外的 token、也不用开网页），正文直接取 CHANGELOG 里对应的那一段。
+补发历史版本：Actions → `release` → **Run workflow**，填一个已存在的 tag。
+
 ## 怎么用
 
 - **人看**：[使用说明.txt](使用说明.txt) —— 添加游戏、选封面、计时规则、截图、通关分级、常见问题
