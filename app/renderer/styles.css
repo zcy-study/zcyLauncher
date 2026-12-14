@@ -3428,7 +3428,7 @@ body.privacy .hero-cover:hover img { filter: none; }
 }
 .perf-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.85fr);
   gap: 10px;
   padding: 9px 12px;
   background: rgba(255, 255, 255, 0.022);
@@ -3463,7 +3463,7 @@ body.privacy .hero-cover:hover img { filter: none; }
 }
 .perf-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.85fr);
   gap: 10px;
   padding: 9px 12px;
   background: rgba(255, 255, 255, 0.022);
