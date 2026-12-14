@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桌面时钟</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: default;
+  }
+
+  #card {
+    position: absolute;
+    inset: 14px;
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 12px 0 18px;
+    -webkit-app-region: drag;
+    transition: background .28s ease, border-color .28s ease, box-shadow .28s ease;
+  }
+
+  body.dark #card {
+    background: linear-gradient(148deg, rgba(46, 46, 54, .95) 0%, rgba(21, 21, 26, .96) 100%);
+    border: 1px solid rgba(255, 255, 255, .10);
+    box-shadow: 0 3px 14px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .07);
+  }
+
+  body.light #card {
+    background: linear-gradient(148deg, rgba(255, 255, 255, .98) 0%, rgba(243, 244, 247, .98) 100%);
+    border: 1px solid rgba(0, 0, 0, .07);
+    box-shadow: 0 3px 14px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .9);
+  }
+
+  #accent {
+    display: none;
+  }
+
+  #time {
+    display: flex;
+    align-items: baseline;
+    line-height: 1;
+  }
+
+  .hm {
+    font-family: 'Bahnschrift', 'Segoe UI', sans-serif;
+    font-size: 32px;
+    font-weight: 300;
+    letter-spacing: .5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sec {
+    font-family: 'Bahnschrift', 'Segoe UI', sans-serif;
+    font-size: 16px;
+    font-weight: 300;
+    letter-spacing: .5px;
+    margin-left: 1px;
+    font-variant-numeric: tabular-nums;
+    transition: color .28s ease;
+  }
+
+  body.dark .hm { color: #F5F5F7; }
+  body.light .hm { color: #1C1C1E; }
+  body.dark .sec { color: rgba(93, 202, 165, .78); }
+  body.light .sec { color: rgba(15, 110, 86, .70); }
+
+  #more {
+    position: absolute;
+    right: 3px;
+    top: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    -webkit-app-region: no-drag;
+    cursor: pointer;
+    transition: opacity .18s ease, background .18s ease;
+  }
+
+  #card:hover #more { opacity: 1; }
+
+  body.dark #more { color: rgba(255, 255, 255, .68); }
+  body.light #more { color: rgba(0, 0, 0, .55); }
+  body.dark #more:hover { background: rgba(255, 255, 255, .13); }
+  body.light #more:hover { background: rgba(0, 0, 0, .07); }
+</style>
+</head>
+<body class="dark">
+  <div id="card">
+    <div id="time">
+      <span class="hm" id="hm">--:--</span>
+      <span class="sec" id="sec">:--</span>
+    </div>
+    <div id="more" title="设置">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <circle cx="3" cy="7" r="1.25" fill="currentColor"/>
+        <circle cx="7" cy="7" r="1.25" fill="currentColor"/>
+        <circle cx="11" cy="7" r="1.25" fill="currentColor"/>
+      </svg>
+    </div>
+  </div>
+
+<script>
+  const api = window.clock;
+  let state = api.initial || {};
+
+  const hmEl = document.getElementById('hm');
+  const secEl = document.getElementById('sec');
+  const cardEl = document.getElementById('card');
+
+  let lastKey = '';
+
+  const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
+
+  function applyTheme() {
+    document.body.className = state.theme === 'light' ? 'light' : 'dark';
+  }
+
+  function tick() {
+    const now = new Date();
+    const hm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    const sec = pad2(now.getSeconds());
+    const showSec = state.seconds !== false;
+    const key = hm + '|' + sec + '|' + showSec;
+
+    if (key === lastKey) return;
+    lastKey = key;
+
+    hmEl.textContent = hm;
+    secEl.style.display = showSec ? '' : 'none';
+    if (showSec) secEl.textContent = ':' + sec;
+  }
+
+  document.getElementById('more').addEventListener('click', (e) => {
+    e.stopPropagation();
+    api.openMenu();
+  });
+
+  api.onSettings((next) => {
+    state = next;
+    lastKey = '';
+    applyTheme();
+    tick();
+  });
+
+  applyTheme();
+  tick();
+  setInterval(tick, 250);
+</script>
+</body>
+</html>

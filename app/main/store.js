@@ -16,7 +16,7 @@ const DEFAULT_SETTINGS = {
   heatMode: 'time',
   launchClock: false,
   closeClockOnExit: true,
-  clockPath: 'D:\\dsFile\\Clock.vbs',
+  clockPath: '',            // 空 = 用内置时钟（<仓库>/clock）；填路径可换成外部时钟
   screenshotEnabled: false,
   screenshotKey: 'F9',
   screenshotMouse: 'x1',

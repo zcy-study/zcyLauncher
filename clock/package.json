@@ -1,0 +1,8 @@
+{
+  "name": "zcygal-clock",
+  "productName": "桌面时钟",
+  "version": "1.0.0",
+  "private": true,
+  "description": "zcyGal 启动器内置的桌面置顶时钟小组件（由启动器用 runtime 里的 Electron 直接拉起，不需要单独安装）",
+  "main": "main.js"
+}

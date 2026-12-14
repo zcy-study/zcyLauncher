@@ -10,6 +10,9 @@ node_modules/
 # 本地安装的 Magpie（约 26MB，运行时下载，不进仓库）
 tools/Magpie/
 
+# 内置时钟的本地配置（正常运行时写在 data/clock.json）
+clock/settings.json
+
 # 杂项
 *.log
 Thumbs.db

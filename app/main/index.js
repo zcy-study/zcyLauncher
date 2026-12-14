@@ -27,6 +27,10 @@ const fs = require('fs');
 const { spawn, execFile } = require('child_process');
 const { pathToFileURL } = require('url');
 
+// 仓库根目录（app/main → app → 根）：内置桌面时钟就放在 <根>/clock
+const ROOT_DIR = path.resolve(__dirname, '..', '..');
+const CLOCK_DIR = path.join(ROOT_DIR, 'clock');
+
 const { Store } = require('./store');
 const { Tracker } = require('./tracker');
 const metadata = require('./metadata');
@@ -317,29 +321,72 @@ function listElectronPids() {
   });
 }
 
+/** 给定 pid 里还活着的那些（自测用；不依赖进程名，内置时钟和启动器同一 exe） */
+function filterAlive(pids) {
+  return new Promise((resolve) => {
+    const ids = (pids || []).filter((n) => Number.isFinite(n));
+    if (!ids.length) return resolve([]);
+    const script = '& { param($ids) $ids | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue } } @(' +
+      ids.join(',') + ')';
+    execFile('powershell.exe', ['-NoProfile', '-Command', script], { windowsHide: true, timeout: 15000 }, (err, stdout) => {
+      const out = String(stdout || '')
+        .split(/\s+/)
+        .map((s) => Number(s))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      resolve(out);
+    });
+  });
+}
+
 async function launchClock() {
-  const target = String(store.settings.clockPath || '').trim();
-  if (!target) {
-    toast('还没设置桌面时钟的启动文件', 'error');
-    return;
-  }
-  if (!fs.existsSync(target)) {
-    toast('找不到桌面时钟：' + target, 'error');
+  const custom = String(store.settings.clockPath || '').trim();
+  const useBuiltin = !custom || !fs.existsSync(custom);
+
+  // 内置时钟：用启动器自己的 Electron runtime 直接拉起 <根>/clock，
+  // 配置写到 data/clock.json，仓库里不留用户数据，也不需要单独下载
+  if (useBuiltin) {
+    if (!fs.existsSync(path.join(CLOCK_DIR, 'main.js'))) {
+      toast('内置时钟缺失：' + CLOCK_DIR, 'error');
+      return;
+    }
+    const env = Object.assign({}, process.env);
+    delete env.ELECTRON_RUN_AS_NODE;   // 这个变量存在即生效，会让 Electron 退化成纯 Node
+    env.ZCY_CLOCK_SETTINGS = path.join(store.dataDir, 'clock.json');
+
+    let child;
+    try {
+      child = spawn(process.execPath, [CLOCK_DIR], {
+        cwd: CLOCK_DIR,
+        env,
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true
+      });
+    } catch (err) {
+      toast('内置时钟启动失败：' + err.message, 'error');
+      return;
+    }
+    child.unref();
+    clockPids = [child.pid];
+    logLine('clock launched (builtin) pid=' + child.pid);
     return;
   }
 
+  // 兼容自定义时钟：.vbs / .bat / .cmd / 目录 / exe
   let beforeSet = new Set();
   try { beforeSet = new Set(await listElectronPids()); } catch (_) { /* ignore */ }
 
-  const ext = path.extname(target).toLowerCase();
+  const ext = path.extname(custom).toLowerCase();
   try {
     let child;
     if (ext === '.vbs') {
-      child = spawn('wscript.exe', [target], { detached: true, stdio: 'ignore', windowsHide: true });
+      child = spawn('wscript.exe', [custom], { detached: true, stdio: 'ignore', windowsHide: true });
     } else if (ext === '.bat' || ext === '.cmd') {
-      child = spawn('cmd.exe', ['/c', target], { detached: true, stdio: 'ignore', windowsHide: true });
+      child = spawn('cmd.exe', ['/c', custom], { detached: true, stdio: 'ignore', windowsHide: true });
+    } else if (fs.statSync(custom).isDirectory()) {
+      child = spawn(process.execPath, [custom], { cwd: custom, detached: true, stdio: 'ignore', windowsHide: true });
     } else {
-      child = spawn(target, [], { cwd: path.dirname(target), detached: true, stdio: 'ignore' });
+      child = spawn(custom, [], { cwd: path.dirname(custom), detached: true, stdio: 'ignore' });
     }
     child.unref();
   } catch (err) {
@@ -361,10 +408,11 @@ function closeClock() {
   const pids = clockPids.filter((n) => Number.isFinite(n));
   clockPids = [];
   if (!pids.length) return;
-  // 先确认这些 pid 现在仍然是 electron，避免 pid 被系统复用后误杀
+  // 内置时钟和启动器是同一个 exe（runtime\zcyGal.exe），按当前 exe 名确认后再杀进程树
+  const exeName = path.basename(process.execPath).replace(/\.exe$/i, '');
   const script = '$ids=@(' + pids.join(',') + '); foreach($procId in $ids){' +
     ' $p=Get-Process -Id $procId -ErrorAction SilentlyContinue;' +
-    " if($p -and $p.ProcessName -eq 'electron'){ & taskkill.exe /PID $procId /T /F | Out-Null } }";
+    " if($p -and $p.ProcessName -eq '" + exeName + "'){ & taskkill.exe /PID $procId /T /F | Out-Null } }";
   execFile('powershell.exe', ['-NoProfile', '-Command', script], { windowsHide: true, timeout: 15000 }, () => {});
   logLine('clock closed pid=' + pids.join(','));
 }
@@ -1303,10 +1351,12 @@ function handleCli() {
       if (store.settings.launchClock) await launchClock();
       if (cycle) {
         await new Promise((r) => setTimeout(r, 4500));
-        console.log('[clock] tracked pids=' + clockPids.join(','));
+        const tracked = clockPids.slice();
+        console.log('[clock] tracked pids=' + tracked.join(','));
+        console.log('[clock] alive before close=' + (await filterAlive(tracked)).join(','));
         closeClock();
         await new Promise((r) => setTimeout(r, 3000));
-        console.log('[clock] remaining electron pids=' + (await listElectronPids()).join(','));
+        console.log('[clock] alive after close=' + (await filterAlive(tracked)).join(',') + ' (expect empty)');
       }
       app.quit();
     })();

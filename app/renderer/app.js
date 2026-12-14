@@ -2869,8 +2869,8 @@ function renderSettings() {
   $('#setMinNotice').disabled = !state.settings.minimizeOnLaunch;
   $('#setMinNotice').closest('.switch').classList.toggle('is-disabled', !state.settings.minimizeOnLaunch);
   $('#setCloseClock').checked = state.settings.closeClockOnExit !== false;
-  $('#clockPathText').textContent = state.settings.clockPath || '未设置';
-  $('#clockPathText').title = state.settings.clockPath || '';
+  $('#clockPathText').textContent = state.settings.clockPath || '内置（随启动器，无需安装）';
+  $('#clockPathText').title = state.settings.clockPath || '内置桌面时钟：<仓库>/clock，由启动器用自带 Electron 拉起';
 
   const modeSel = $('#setTrackMode');
   if (!modeSel.dataset.bound) {
@@ -2938,6 +2938,13 @@ function renderSettings() {
       keyInput.blur();
     });
     bindPwdManager();
+    const resetClock = $('#btnResetClock');
+    if (resetClock) {
+      resetClock.addEventListener('click', async () => {
+        await window.api.saveSettings({ clockPath: '' });
+        toast('已改回内置桌面时钟', 'ok');
+      });
+    }
     $('#btnPickClock').addEventListener('click', async () => {
       const res = await window.api.pickClock();
       if (res && res.ok) {
