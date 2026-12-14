@@ -350,7 +350,9 @@ async function launchClock() {
       return;
     }
     const env = Object.assign({}, process.env);
-    delete env.ELECTRON_RUN_AS_NODE;   // 这个变量存在即生效，会让 Electron 退化成纯 Node
+    // 这两个变量存在即生效，会让 Electron 退化成纯 Node 或对打包应用报错，别传给子进程
+    delete env.ELECTRON_RUN_AS_NODE;
+    delete env.NODE_OPTIONS;
     env.ZCY_CLOCK_SETTINGS = path.join(store.dataDir, 'clock.json');
 
     let child;
