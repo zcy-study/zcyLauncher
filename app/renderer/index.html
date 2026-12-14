@@ -276,6 +276,29 @@
           </div>
         </div>
 
+        <div class="panel">
+          <div class="panel-head"><h3>性能测试</h3><span class="panel-sub">RTX 5080 · 1080p → 4K · CuNNy</span></div>
+          <div class="perf-table">
+            <div class="perf-row perf-head">
+              <span>场景</span><span>GPU 占用</span><span>功耗</span><span>显存</span>
+            </div>
+            <div class="perf-row">
+              <span>空闲待机</span><span>6%</span><span>53 W</span><span>3.9 GB</span>
+            </div>
+            <div class="perf-row">
+              <span>对话 / 演出（无 → 有超分）</span><span>8.2% → 14.0%</span><span>55.6 → 69.1 W</span><span>3.9 → 4.5 GB</span>
+            </div>
+            <div class="perf-row">
+              <span>满帧动画（160fps 源）</span><span>34~39% → 89%（峰值）</span><span>120 → 301 W</span><span>+0.6 GB</span>
+            </div>
+          </div>
+          <p class="perf-note">实测环境：RTX 5080（4K 屏），源 1920×1080 窗口，默认模型 CuNNy 2x 放大到 4K。满帧一列取 6 秒内的峰值（源窗口被隐藏后浏览器停止出帧，属测量限制，真实 3D 游戏会更接近持续满载）。</p>
+          <div class="perf-summary">
+            <p><b>显存</b>：4K 输出缓冲额外占用 <b>+0.6 GB</b>（固定开销，与画面是否静止无关）。建议 <b>8 GB 以上</b>，最低 <b>6 GB</b>。</p>
+            <p><b>显卡最低配置</b>：N 卡 <b>GTX 1660 Super / RTX 2060</b> 起步，1080p→4K 稳 60fps 建议 <b>RTX 3060 及以上</b>；A 卡 <b>RX 6600 及以上</b>（兼容性未验证，不建议）。</p>
+          </div>
+        </div>
+
         <details class="adv-fold">
           <summary>
             <span>为什么需要超分</span>
