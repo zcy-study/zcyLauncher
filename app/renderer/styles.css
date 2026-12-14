@@ -3151,6 +3151,8 @@ body.privacy .hero-cover:hover img { filter: none; }
   line-height: 1.72;
   color: #f0d6d6;
 }
+.adv-warn-text p { margin: 0; }
+.adv-warn-text p + p { margin-top: 6px; }
 .adv-warn-sign { color: var(--accent-2); }
 
 .up-path { flex: 1 1 auto; min-width: 0; }
