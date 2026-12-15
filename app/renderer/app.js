@@ -306,6 +306,14 @@ function bindEvents() {
     if (btn.dataset.view === 'shots') shotsGameId = null;
     switchView(btn.dataset.view);
   }));
+  const brandLogo = $('#brandLogo');
+  if (brandLogo) {
+    brandLogo.addEventListener('click', openAboutPanel);
+    brandLogo.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAboutPanel(); }
+    });
+  }
+
 
   $('#btnAdd').addEventListener('click', () => openAddModal());
   $('#btnAddEmpty').addEventListener('click', () => openAddModal());
@@ -570,6 +578,25 @@ function applyLayout() {
 function renderSidebar() {
   const total = state.games.reduce((sum, g) => sum + (g.totalSeconds || 0), 0);
   el.footHours.innerHTML = `${Math.round(total / 3600)}<span>h</span>`;
+}
+
+function openAboutPanel() {
+  switchView('settings');
+  const panel = $('#panelAbout');
+  if (!panel) return;
+  requestAnimationFrame(() => {
+    const content = $('#content');
+    if (content) {
+      const top = content.scrollTop + panel.getBoundingClientRect().top - content.getBoundingClientRect().top - 14;
+      content.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    } else {
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    panel.classList.remove('is-flash');
+    void panel.offsetWidth;      // 重置动画
+    panel.classList.add('is-flash');
+    setTimeout(() => panel.classList.remove('is-flash'), 1300);
+  });
 }
 
 function switchView(next) {
@@ -3247,6 +3274,7 @@ function toast(message, type) {
 
 window.__shotView = (v) => {
 
+  if (v === 'about') { openAboutPanel(); return; }
   if (v === 'add') { openAddModal(); return; }
   if (v === 'measure') {
     const n = document.querySelector('.brand-name');
