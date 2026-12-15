@@ -3486,3 +3486,15 @@ body.privacy .hero-cover:hover img { filter: none; }
 @media (max-width: 760px) {
   .perf-row { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); font-size: 11.6px; padding: 8px 10px; }
 }
+
+/* 缩放模型提示里“选自动就行”的轻强调 */
+.hint-em {
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+/* 缩放模型提示里“选自动就行”的轻强调 */
+.hint-em {
+  color: var(--accent-2);
+  font-weight: 600;
+}
