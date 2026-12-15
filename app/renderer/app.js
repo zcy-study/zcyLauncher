@@ -500,15 +500,11 @@ function bindEvents() {
       if (lb.mode === 'gallery' && e.key === 'ArrowRight') { e.preventDefault(); lbStep(1); return; }
       if (lb.mode === 'preview' && e.key === 'Enter') { e.preventDefault(); savePendingShot(); return; }
     }
-    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     if (e.key === 'Escape') {
       if (!el.modalRoot.classList.contains('hidden')) { closeModal(); return; }
       if (document.activeElement === el.search) { el.search.value = ''; query = ''; renderLibrary(); el.search.blur(); return; }
       if (openGameId) { closeDetail(); return; }
     }
-    if (typing) return;
-    if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openAddModal(); }
-    if (e.key === '/') { e.preventDefault(); el.search.focus(); }
   });
 }
 
