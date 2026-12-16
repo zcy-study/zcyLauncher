@@ -128,6 +128,7 @@ const el = {
   empty: $('#emptyState'),
   libCount: $('#libCount'),
   libHint: $('#libHint'),
+  libTotal: $('#libTotal'),
   detail: $('#detail'),
   hero: $('#view-hero'),
   strip: $('#gamestrip'),
@@ -671,6 +672,22 @@ function sizeBadge(g) {
   return b == null ? '' : `<div class="card-size">${fmtSizeGB(b)}</div>`;
 }
 
+function updateLibTotal() {
+  const games = (state && state.games) || [];
+  const elTotal = el.libTotal;
+  if (!elTotal) return;
+  let sum = 0;
+  let known = 0;
+  for (const g of games) {
+    const b = sizeMap.get(g.id);
+    if (b != null) { sum += b; known++; }
+  }
+  if (!known) { elTotal.textContent = ''; elTotal.removeAttribute('title'); return; }
+  const gb = (sum / 1073741824).toFixed(1);
+  elTotal.textContent = `· 总大小 ${gb}GB${known < games.length ? '…' : ''}`;
+  elTotal.title = known < games.length ? `已统计 ${known}/${games.length} 个游戏` : '全部游戏目录大小之和';
+}
+
 function applySizes(map) {
   sizeMap = new Map(Object.entries(map || {}).map(([k, v]) => [k, Number(v)]));
   document.querySelectorAll('.card[data-id]').forEach((card) => {
@@ -680,6 +697,7 @@ function applySizes(map) {
     if (!el) { el = document.createElement('div'); el.className = 'card-size'; card.appendChild(el); }
     el.textContent = fmtSizeGB(b);
   });
+  updateLibTotal();
 }
 
 function renderLibrary() {
@@ -691,6 +709,7 @@ function renderLibrary() {
   el.libHint.textContent = state.games.length
     ? `${list.length} 部在列 · 累计 ${(total / 3600).toFixed(1)} 小时`
     : '';
+  updateLibTotal();
 
   const cardHtml = (g) => {
     const run = runtimeMap.get(g.id);
