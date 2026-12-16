@@ -1369,34 +1369,41 @@ body.privacy .hero-cover:hover img { filter: none; }
 
 /* 关于：应用名片 */
 .about-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 14px;
   padding: 16px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.028);
 }
-.about-logo {
-  /* 高度跟随右侧文字块（icon 与文字等高），宽度按 1:1 自适应 */
-  align-self: stretch;
-  width: auto;
-  height: auto;
-  aspect-ratio: 1 / 1;
-  border-radius: 18px;
-  object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  flex: 0 0 auto;
-}
-.about-id { min-width: 0; flex: 1; }
+/* 让名字与简介直接成为卡片的网格项，图标才能只跟「简介四行」等高 */
+.about-id { display: contents; }
 .about-name {
+  grid-column: 2;
+  grid-row: 1;
   font-size: 14px;
   font-weight: 500;
   color: var(--text);
   letter-spacing: 0.02em;
   line-height: 1.4;
 }
+.about-logo {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: stretch;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  margin-top: 6px;
+  border-radius: 18px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
 .about-sub {
+  grid-column: 2 / 4;
+  grid-row: 2;
   margin-top: 6px;
   font-size: 11.5px;
   line-height: 1.72;
@@ -1405,7 +1412,10 @@ body.privacy .hero-cover:hover img { filter: none; }
 }
 .about-sub p { margin: 0; }
 .about-ver {
-  flex: 0 0 auto;
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  align-self: start;
   margin-top: 2px;
   padding: 4px 10px;
   border-radius: 8px;
