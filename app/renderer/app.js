@@ -682,9 +682,11 @@ function updateLibTotal() {
     const b = sizeMap.get(g.id);
     if (b != null) { sum += b; known++; }
   }
-  if (!known) { elTotal.textContent = ''; elTotal.removeAttribute('title'); return; }
+  if (!known) { elTotal.hidden = true; elTotal.innerHTML = ''; elTotal.removeAttribute('title'); return; }
   const gb = (sum / 1073741824).toFixed(1);
-  elTotal.textContent = `· 总大小 ${gb}GB${known < games.length ? '…' : ''}`;
+  const more = known < games.length ? '…' : '';
+  elTotal.hidden = false;
+  elTotal.innerHTML = `<span>总大小</span><b>${gb}GB${more}</b>`;
   elTotal.title = known < games.length ? `已统计 ${known}/${games.length} 个游戏` : '全部游戏目录大小之和';
 }
 
