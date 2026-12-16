@@ -120,6 +120,7 @@ let query = '';
 let sortBy = 'recent';
 let openGameId = null;
 let runtimeMap = new Map();
+let sizeMap = new Map();   // 游戏目录大小（字节），由主进程后台统计
 let pendingMeta = null;
 
 const el = {
@@ -267,6 +268,11 @@ async function init() {
     const typingNotes = document.activeElement && document.activeElement.id === 'notesBox';
     if (openGameId && !typingNotes) renderDetail();
   });
+
+  if (window.api.getSizes) {
+    window.api.getSizes().then((m) => { if (m) applySizes(m); }).catch(() => {});
+    window.api.onSizes((m) => applySizes(m));
+  }
 
   window.api.onTick((list) => {
     for (const r of list) runtimeMap.set(r.gameId, r);
@@ -655,6 +661,27 @@ function gameGroup(g) {
   return 'playing';
 }
 
+function fmtSizeGB(bytes) {
+  const gb = (Number(bytes) || 0) / 1073741824;
+  return '大小：' + gb.toFixed(1) + 'GB';
+}
+
+function sizeBadge(g) {
+  const b = sizeMap.get(g.id);
+  return b == null ? '' : `<div class="card-size">${fmtSizeGB(b)}</div>`;
+}
+
+function applySizes(map) {
+  sizeMap = new Map(Object.entries(map || {}).map(([k, v]) => [k, Number(v)]));
+  document.querySelectorAll('.card[data-id]').forEach((card) => {
+    const b = sizeMap.get(card.dataset.id);
+    let el = card.querySelector('.card-size');
+    if (b == null) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.className = 'card-size'; card.appendChild(el); }
+    el.textContent = fmtSizeGB(b);
+  });
+}
+
 function renderLibrary() {
   const list = sortedGames();
   el.libCount.textContent = state.games.length;
@@ -673,6 +700,7 @@ function renderLibrary() {
     return `<article class="card" data-id="${g.id}">
       ${coverBlock(g, 'card-cover')}
       ${live}
+      ${sizeBadge(g)}
       <div class="card-play"><div class="play-circle" title="立即开始">${ICON.play}</div></div>
       <div class="card-meta">
         <div class="card-title">${esc(g.name)}</div>

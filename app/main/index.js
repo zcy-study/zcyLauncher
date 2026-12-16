@@ -32,6 +32,7 @@ const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const CLOCK_DIR = path.join(ROOT_DIR, 'clock');
 
 const { Store } = require('./store');
+const { createSizeService } = require('./sizes');
 const { Tracker } = require('./tracker');
 const metadata = require('./metadata');
 const { buildIco, buildAvatar } = require('./icon');
@@ -54,6 +55,15 @@ const dataOverride = dataIdx >= 0 ? process.argv[dataIdx + 1] : null;
 
 const store = new Store(rootDir, dataOverride);
 const tracker = new Tracker(store);
+
+// 游戏目录大小（后台扫，结果推给渲染层画在封面右下角）
+const sizeSvc = createSizeService({
+  dataDir: store.dataDir,
+  getGames: () => store.games,
+  onChange: (map) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('sizes:updated', map);
+  }
+});
 
 function logLine(message) {
   try {
@@ -131,6 +141,8 @@ function createWindow() {
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
     mainWindow.webContents.setZoomFactor(1);
+    // 启动 1.5 秒后后台统计各游戏目录大小（有缓存就只补新的）
+    setTimeout(() => { sizeSvc.refresh(); }, 1500);
     runScreenshotMode();
   });
 
@@ -217,6 +229,8 @@ handle('state:get', () => {
   return { ok: true, state: statePayload(), recovered: recovery.length };
 });
 
+handle('sizes:get', () => sizeSvc.snapshot());
+
 handle('game:add', (input) => {
   if (!input || !input.exePath) return { ok: false, error: '请先选择启动文件' };
   if (!fs.existsSync(input.exePath)) return { ok: false, error: '启动文件不存在：' + input.exePath };
@@ -228,12 +242,14 @@ handle('game:add', (input) => {
   }
   pushState();
   return { ok: true, game: toClient(store.findGame(game.id)) };
+  setTimeout(() => { sizeSvc.refresh(); }, 800);
 });
 
 handle('game:update', (id, patch) => {
   const game = store.updateGame(id, patch);
   if (!game) return { ok: false, error: '找不到这个游戏' };
   pushState();
+  setTimeout(() => { sizeSvc.refresh(); }, 800);
   return { ok: true, game: toClient(game) };
 });
 
@@ -241,6 +257,7 @@ handle('game:delete', (id) => {
   if (tracker.isRunning(id)) return { ok: false, error: '游戏正在计时中，先停止计时再删除' };
   const ok = store.removeGame(id);
   pushState();
+  setTimeout(() => { sizeSvc.refresh(); }, 800);
   return ok ? { ok: true } : { ok: false, error: '找不到这个游戏' };
 });
 

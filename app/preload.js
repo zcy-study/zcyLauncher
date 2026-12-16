@@ -41,6 +41,8 @@ contextBridge.exposeInMainWorld('api', {
   winMinimize: () => ipcRenderer.invoke('window:minimize'),
   winToggleMax: () => ipcRenderer.invoke('window:toggle-max'),
   winClose: () => ipcRenderer.invoke('window:close'),
+  getSizes: () => ipcRenderer.invoke('sizes:get'),
+  onSizes: (cb) => ipcRenderer.on('sizes:updated', (_e, m) => cb(m)),
   onStateChanged: (cb) => ipcRenderer.on('state:changed', (_e, s) => cb(s)),
   onTick: (cb) => ipcRenderer.on('tracker:tick', (_e, r) => cb(r)),
   onToast: (cb) => ipcRenderer.on('toast', (_e, t) => cb(t))
