@@ -1480,10 +1480,24 @@ function renderDetail() {
           </div>
           <div class="panel">
             <div class="panel-head"><h3>启动信息</h3></div>
-            <div class="about">
-              <div><span>启动文件</span><b style="font-family:var(--mono,monospace);font-size:11px;word-break:break-all">${esc(g.exePath)}</b></div>
-              <div><span>追踪方式</span><b>${trackModeLabel(g.trackMode)}</b></div>
-              <div><span>初始等待</span><b>${(g.initialDelay || 0) / 1000} 秒</b></div>
+            <div class="launch-info">
+              <div class="launch-row launch-row-path">
+                <span class="launch-label">启动文件</span>
+                <code class="launch-path" title="${esc(g.exePath)}">${(() => {
+                  const p = String(g.exePath || '');
+                  const cut = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'));
+                  if (cut < 0) return esc(p);
+                  return `<span class="lp-dir">${esc(p.slice(0, cut + 1))}</span><span class="lp-file">${esc(p.slice(cut + 1))}</span>`;
+                })()}</code>
+              </div>
+              <div class="launch-row">
+                <span class="launch-label">追踪方式</span>
+                <b class="launch-val">${trackModeLabel(g.trackMode)}</b>
+              </div>
+              <div class="launch-row">
+                <span class="launch-label">初始等待</span>
+                <b class="launch-val">${(g.initialDelay || 0) / 1000} 秒</b>
+              </div>
             </div>
           </div>
           <div class="panel">

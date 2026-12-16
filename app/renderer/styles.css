@@ -3653,3 +3653,83 @@ body.privacy .hero-cover:hover img { filter: none; }
   font-weight: 600;
   letter-spacing: 0.1px;
 }
+
+/* 详情页 · 启动信息 */
+.launch-info { display: grid; margin-top: 2px; }
+.launch-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+}
+.launch-row:first-child { border-top: 0; padding-top: 2px; }
+.launch-row:last-child { padding-bottom: 0; }
+.launch-row-path { align-items: start; }
+.launch-label {
+  font-size: 11.5px;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.launch-val {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+.launch-path {
+  display: block;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-2);
+  word-break: break-all;
+  user-select: text;
+}
+
+/* 详情页 · 启动信息 */
+.launch-info { display: grid; margin-top: 2px; }
+.launch-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+}
+.launch-row:first-child { border-top: 0; padding-top: 2px; }
+.launch-row:last-child { padding-bottom: 0; }
+.launch-row-path { align-items: start; }
+.launch-label {
+  font-size: 11.5px;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.launch-val {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+.launch-path {
+  display: block;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-2);
+  word-break: break-all;
+  user-select: text;
+}
+.launch-path .lp-dir { color: var(--text-3); }
+.launch-path .lp-file { color: var(--text); font-weight: 500; }
+.launch-path .lp-dir { color: var(--text-3); }
+.launch-path .lp-file { color: var(--text); font-weight: 500; }
