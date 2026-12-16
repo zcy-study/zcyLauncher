@@ -667,6 +667,11 @@ function fmtSizeGB(bytes) {
   return '大小：' + gb.toFixed(1) + 'GB';
 }
 
+function sizeChipHtml(g) {
+  const b = sizeMap.get(g.id);
+  return b == null ? '' : `<span class="chip chip-size">${fmtSizeGB(b)}</span>`;
+}
+
 function sizeBadge(g) {
   const b = sizeMap.get(g.id);
   return b == null ? '' : `<div class="card-size">${fmtSizeGB(b)}</div>`;
@@ -690,6 +695,26 @@ function updateLibTotal() {
   elTotal.title = known < games.length ? `已统计 ${known}/${games.length} 个游戏` : '全部游戏目录大小之和';
 }
 
+// 大小数据晚到时，就地补/更新沉浸页与详情页的大小胶囊，不整页重绘
+function syncSizeChips() {
+  const targets = [
+    [el.hero && el.hero.querySelector('.hero-meta'), heroId],
+    [el.detail && el.detail.querySelector('.chips'), openGameId]
+  ];
+  for (const [wrap, gid] of targets) {
+    if (!wrap || gid == null) continue;
+    const b = sizeMap.get(gid);
+    let chip = wrap.querySelector('.chip-size');
+    if (b == null) { if (chip) chip.remove(); continue; }
+    if (!chip) {
+      chip = document.createElement('span');
+      chip.className = 'chip chip-size';
+      wrap.appendChild(chip);
+    }
+    chip.textContent = fmtSizeGB(b);
+  }
+}
+
 function applySizes(map) {
   sizeMap = new Map(Object.entries(map || {}).map(([k, v]) => [k, Number(v)]));
   document.querySelectorAll('.card[data-id]').forEach((card) => {
@@ -700,6 +725,7 @@ function applySizes(map) {
     el.textContent = fmtSizeGB(b);
   });
   updateLibTotal();
+  syncSizeChips();
 }
 
 function renderLibrary() {
@@ -820,6 +846,7 @@ function renderHero() {
           ${g.developer ? `<span>${esc(g.developer)}</span>` : ''}
           ${g.released ? `<span>· ${esc(String(g.released).slice(0, 4))}</span>` : ''}
           <span class="chip">${trackModeLabel(g.trackMode)}</span>
+          ${sizeChipHtml(g)}
           ${run ? `<span class="chip chip-accent"><i class="dot"></i><span data-timer="${g.id}">${fmtClock(run.seconds)}</span></span>` : ''}
         </div>
         <div class="hero-stats">累计 ${hoursText(g.totalSeconds)} · 启动 ${g.launchCount || 0} 次 · 最近 ${g.lastPlayedAt ? fmtDate(g.lastPlayedAt) : '还没玩过'}</div>
@@ -1350,7 +1377,8 @@ function renderDetail() {
     g.developer ? `<span class="chip">${esc(g.developer)}</span>` : '',
     g.released ? `<span class="chip">${esc(String(g.released).slice(0, 4))}</span>` : '',
     g.engine ? `<span class="chip">${esc(g.engine)}</span>` : '',
-    `<span class="chip">${trackModeLabel(g.trackMode)}</span>`
+    `<span class="chip">${trackModeLabel(g.trackMode)}</span>`,
+    sizeChipHtml(g)
   ].filter(Boolean).join('');
 
   const listHtml = sessions.length
