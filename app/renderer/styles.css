@@ -1378,12 +1378,15 @@ body.privacy .hero-cover:hover img { filter: none; }
   background: rgba(255, 255, 255, 0.028);
 }
 .about-logo {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
+  /* 高度跟随右侧文字块（icon 与文字等高），宽度按 1:1 自适应 */
+  align-self: stretch;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 18px;
   object-fit: cover;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  flex: 0 0 56px;
+  flex: 0 0 auto;
 }
 .about-id { min-width: 0; flex: 1; }
 .about-name {
