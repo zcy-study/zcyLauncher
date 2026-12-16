@@ -1370,36 +1370,40 @@ body.privacy .hero-cover:hover img { filter: none; }
 /* 关于：应用名片 */
 .about-card {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.028);
 }
 .about-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
   object-fit: cover;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  flex: 0 0 40px;
+  flex: 0 0 56px;
 }
 .about-id { min-width: 0; flex: 1; }
 .about-name {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text);
   letter-spacing: 0.02em;
+  line-height: 1.4;
 }
 .about-sub {
-  margin-top: 3px;
-  font-size: 11px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  line-height: 1.72;
   color: var(--text-3);
   letter-spacing: 0.01em;
 }
+.about-sub p { margin: 0; }
 .about-ver {
   flex: 0 0 auto;
+  margin-top: 2px;
   padding: 4px 10px;
   border-radius: 8px;
   border: 1px solid rgba(242, 206, 140, 0.22);
