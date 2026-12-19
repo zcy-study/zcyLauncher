@@ -3847,8 +3847,8 @@ body.privacy .hero-cover:hover img { filter: none; }
 
 /* 关联启动：配置面板里的「启动路径」卡片 */
 .link-path-box {
-  margin-top: 10px;
-  padding: 11px 12px 10px;
+  margin: 10px 0 15px;          /* 与下方「启动时自动启动时钟」留出间距 */
+  padding: 12px 13px 13px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(255, 255, 255, 0.024);
