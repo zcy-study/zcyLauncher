@@ -219,8 +219,9 @@
             </span>
             <span class="adv-card-body">
               <span class="adv-card-title">关联启动</span>
-              <span class="adv-card-desc">通过 zcyGal 启动器快速打开其他应用，也可与游戏捆绑启动，时钟等工具同样适用</span>
+              <span class="adv-card-desc">通过 zcyGal 启动器快速打开其他应用，可单独启动或随启动器自启动，时钟等工具同样适用</span>
             </span>
+            <span class="adv-card-status" id="advLinkStatus"></span>
             <span class="adv-card-more">详情</span>
             <span class="adv-card-arrow" aria-hidden="true">›</span>
           </button>
@@ -238,13 +239,34 @@
           <div class="panel-head"><h3>总开关</h3></div>
           <div class="link-enable">
             <label class="switch"><input type="checkbox" id="linkLaunchEnabled" /><span>启用关联启动</span></label>
-            <p class="field-hint">开启后，左下角 GitHub 图标上方会出现已接入应用的图标，点一下即可快速打开。这些应用也可以和游戏捆绑启动、配合时钟等工具一起使用。</p>
+            <p class="field-hint">开启后，左下角 GitHub 图标上方会出现已接入应用的图标，点一下即可快速打开；下方还能自定义启动路径、设置随启动器自启动，以及唤起时联动桌面时钟。</p>
           </div>
         </div>
 
         <div class="panel">
           <div class="panel-head"><h3>已接入应用</h3></div>
           <div class="link-list" id="linkAppList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Kazumi 配置</h3><span class="panel-sub">启动路径与自动启动</span></div>
+          <div class="field">
+            <div class="field-label">启动路径</div>
+            <div class="field-control">
+              <div class="shot-row">
+                <input class="input up-path" id="linkPathInput" readonly placeholder="自动（系统安装的 Kazumi）" />
+                <button class="btn btn-sm" id="btnPickLinkPath" type="button">选择</button>
+                <button class="btn btn-sm" id="btnResetLinkPath" type="button">自动</button>
+              </div>
+              <p class="field-hint" id="linkPathHint">留空 = 唤起系统安装的 Kazumi（MSIX / Microsoft Store）；用便携版或绿色版就点「选择」指定它的 exe。</p>
+            </div>
+          </div>
+          <div class="link-enable">
+            <label class="switch"><input type="checkbox" id="linkWithClock" /><span>启动时自动启动时钟</span></label>
+            <p class="field-hint">每次唤起 Kazumi 时顺带打开启动器内置的桌面时钟（手动点图标、自启动都算）。</p>
+            <label class="switch"><input type="checkbox" id="linkAutoStart" /><span>启动 zcyGal 启动器后自启动此应用（方便后台自动下载番剧）</span></label>
+            <p class="field-hint">打开启动器后在后台自动唤起 Kazumi，不用点图标；适合让它常驻后台自动下载番剧。</p>
+          </div>
         </div>
       </section>
       <section class="view hidden" id="view-upscale">

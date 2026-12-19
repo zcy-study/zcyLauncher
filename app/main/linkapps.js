@@ -4,6 +4,8 @@
 // - MSIX 应用路径带版本号（WindowsApps\..._2.5.0.0_x64__...），不能写死，运行时查 PackageFamilyName
 // - 应用未安装时 list() 里 installed=false，界面据此显示「未安装」而不报错
 const { spawn, execFile } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 
 const APPS = [
   {
@@ -57,10 +59,32 @@ async function list(force) {
   }));
 }
 
-/** 唤起某个已接入应用：走 shell:AppsFolder\<AUMID>（explorer 转发，支持 MSIX 单实例） */
-async function launch(id) {
+/**
+ * 唤起某个已接入应用
+ * opts.exePath：用户自定义的启动路径（便携版/绿色版）→ 直接 spawn 它；
+ * 否则走 shell:AppsFolder\<AUMID>（explorer 转发，支持 MSIX 单实例）
+ */
+async function launch(id, opts) {
   const app = APPS.find((a) => a.id === id);
   if (!app) return { ok: false, error: '未知的关联应用：' + id };
+  const exePath = String((opts && opts.exePath) || '').trim();
+  if (exePath) {
+    if (!fs.existsSync(exePath)) return { ok: false, error: '找不到启动路径：' + exePath };
+    return new Promise((resolve) => {
+      try {
+        const child = spawn(exePath, [], {
+          cwd: path.dirname(exePath),
+          detached: true,
+          stdio: 'ignore'
+        });
+        child.on('error', (err) => resolve({ ok: false, error: '启动失败：' + err.message }));
+        child.unref();
+        resolve({ ok: true, app: app.id, name: app.name, via: 'path' });
+      } catch (err) {
+        resolve({ ok: false, error: '启动失败：' + err.message });
+      }
+    });
+  }
   let families = await resolveFamilies(false);
   if (!families[id]) families = await resolveFamilies(true);   // 可能刚装上，强制刷新一次
   const fam = families[id];

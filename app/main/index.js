@@ -144,6 +144,8 @@ function createWindow() {
     mainWindow.webContents.setZoomFactor(1);
     // 启动 1.5 秒后后台统计各游戏目录大小（有缓存就只补新的）
     setTimeout(() => { sizeSvc.refresh(); }, 1500);
+    // 关联启动：勾了自启动的应用，等窗口起来后再拉起（CLI 模式不触发）
+    if (!isCli) setTimeout(() => { autoStartLinkApps(); }, 2600);
     runScreenshotMode();
   });
 
@@ -354,6 +356,55 @@ function filterAlive(pids) {
       resolve(out);
     });
   });
+}
+
+/** 关联启动：取某个应用的自定义配置（path / withClock / autoStart） */
+function linkAppCfg(id) {
+  const all = (store.settings && store.settings.linkApps) || {};
+  const c = all[id] || {};
+  return { path: String(c.path || '').trim(), withClock: c.withClock === true, autoStart: c.autoStart === true };
+}
+
+async function linkAppsListForClient() {
+  const base = await linkApps.list();
+  return base.map((a) => {
+    const cfg = linkAppCfg(a.id);
+    const customOk = !!(cfg.path && fs.existsSync(cfg.path));
+    return Object.assign({}, a, {
+      customPath: cfg.path,
+      pathExists: customOk,
+      installed: a.installed || customOk,
+      withClock: cfg.withClock,
+      autoStart: cfg.autoStart
+    });
+  });
+}
+
+/** 统一入口：启动关联应用（自定义路径优先；开了「启动时自动启动时钟」就顺带拉起时钟） */
+async function launchLinkedApp(id) {
+  const cfg = linkAppCfg(id);
+  let r;
+  try { r = await linkApps.launch(id, { exePath: cfg.path }); } catch (err) { r = { ok: false, error: err.message }; }
+  if (r && r.ok) {
+    logLine('linkapp launched id=' + id + ' via=' + (r.via || 'msix'));
+    if (cfg.withClock) {
+      try { await launchClock(); } catch (_) { /* 时钟失败不影响应用启动 */ }
+    }
+  } else if (r) {
+    logLine('linkapp launch failed id=' + id + ' error=' + r.error);
+  }
+  return r;
+}
+
+/** 启动器就绪后：勾了「启动 zcyGal 启动器后自启动此应用」且总开关开着 → 后台自启 */
+function autoStartLinkApps() {
+  if (store.settings.linkLaunchEnabled !== true) return;
+  const all = (store.settings && store.settings.linkApps) || {};
+  for (const id of Object.keys(all)) {
+    if (all[id] && all[id].autoStart) {
+      launchLinkedApp(id).catch(() => {});
+    }
+  }
 }
 
 async function launchClock() {
@@ -1096,9 +1147,19 @@ handle('app:changelog', () => readChangelog());
 
 
 
-handle('linkapps:list', () => linkApps.list());
+handle('linkapps:list', () => linkAppsListForClient());
 
-handle('linkapps:launch', (id) => linkApps.launch(id));
+handle('linkapps:launch', (id) => launchLinkedApp(id));
+
+handle('linkapps:pick-exe', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: '选择关联应用的启动文件',
+    properties: ['openFile'],
+    filters: [{ name: '可执行文件', extensions: ['exe', 'bat', 'cmd', 'lnk'] }]
+  });
+  if (res.canceled || !res.filePaths.length) return { ok: false };
+  return { ok: true, path: res.filePaths[0] };
+});
 
 handle('upscale:info', () => {
   try {
@@ -1447,10 +1508,10 @@ function handleCli() {
   if (lIdx >= 0) {
     const want = process.argv[lIdx + 1] || '';
     (async () => {
-      const list = await linkApps.list(true);
+      const list = await linkAppsListForClient();
       console.log('[linkapps] list=' + JSON.stringify(list));
       if (want) {
-        const r = await linkApps.launch(want);
+        const r = await launchLinkedApp(want);
         console.log('[linkapps] launch=' + JSON.stringify(r));
       }
       setTimeout(() => { app.isQuitting = true; app.quit(); }, 1200);

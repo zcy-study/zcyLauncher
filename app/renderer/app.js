@@ -615,10 +615,66 @@ async function launchLinkApp(id, name) {
   else toast((res && res.error) || '启动失败', 'error');
 }
 
+function linkAppCfg(id) {
+  const all = (state.settings && state.settings.linkApps) || {};
+  return Object.assign({ path: '', autoStart: false, withClock: false }, all[id] || {});
+}
+
+async function saveLinkAppCfg(id, patch) {
+  const all = Object.assign({}, (state.settings && state.settings.linkApps) || {});
+  const next = Object.assign({}, linkAppCfg(id), patch);
+  all[id] = next;
+  await window.api.saveSettings({ linkApps: all });
+  if (state.settings) state.settings.linkApps = all;
+  refreshSidebarLinkApps();
+}
+
 async function syncLinkLaunchPage() {
   const cb = $('#linkLaunchEnabled');
   if (!cb) return;
   cb.checked = !!(state.settings && state.settings.linkLaunchEnabled === true);
+
+  // Kazumi 配置：路径 + 两个开关
+  const cfg = linkAppCfg('kazumi');
+  const pathInput = $('#linkPathInput');
+  if (pathInput) pathInput.value = cfg.path || '';
+  const hint = $('#linkPathHint');
+  if (hint) {
+    hint.textContent = cfg.path
+      ? '当前使用自定义路径：' + cfg.path + '（找不到该文件时会报错，点「自动」切回系统安装版）'
+      : '留空 = 唤起系统安装的 Kazumi（MSIX / Microsoft Store）；用便携版或绿色版就点「选择」指定它的 exe。';
+  }
+  const wc = $('#linkWithClock');
+  if (wc) wc.checked = !!cfg.withClock;
+  const as = $('#linkAutoStart');
+  if (as) as.checked = !!cfg.autoStart;
+
+  if (!syncLinkLaunchPage.boundConfig) {
+    syncLinkLaunchPage.boundConfig = true;
+    const pick = $('#btnPickLinkPath');
+    if (pick) pick.addEventListener('click', async () => {
+      const res = await window.api.pickLinkAppPath();
+      if (res && res.ok) {
+        await saveLinkAppCfg('kazumi', { path: res.path });
+        toast('已设置 Kazumi 启动路径', 'ok');
+        syncLinkLaunchPage();
+      }
+    });
+    const reset = $('#btnResetLinkPath');
+    if (reset) reset.addEventListener('click', async () => {
+      await saveLinkAppCfg('kazumi', { path: '' });
+      toast('已改回自动（系统安装的 Kazumi）');
+      syncLinkLaunchPage();
+    });
+    if (wc) wc.addEventListener('change', async (e) => {
+      await saveLinkAppCfg('kazumi', { withClock: e.target.checked });
+      toast(e.target.checked ? '启动 Kazumi 时将同时打开时钟' : '已关闭时钟联动', 'ok');
+    });
+    if (as) as.addEventListener('change', async (e) => {
+      await saveLinkAppCfg('kazumi', { autoStart: e.target.checked });
+      toast(e.target.checked ? '下次打开启动器会自动启动 Kazumi' : '已关闭随启动器自启动', 'ok');
+    });
+  }
   if (!cb.dataset.bound) {
     cb.dataset.bound = '1';
     cb.addEventListener('change', async (e) => {
@@ -2964,9 +3020,15 @@ async function syncUpscaleForm() {
 }
 
 async function syncAdvancedStatus() {
+  const st = state.settings || {};
+  const lk = $('#advLinkStatus');
+  if (lk) {
+    const on = st.linkLaunchEnabled === true;
+    lk.textContent = on ? '已开启' : '未开启';
+    lk.className = 'adv-card-status ' + (on ? 'is-on' : 'is-off');
+  }
   const el = $('#advUpscaleStatus');
   if (!el) return;
-  const st = state.settings || {};
   if (st.upscaleEnabled === false) {
     el.textContent = '未开启';
     el.className = 'adv-card-status is-off';
