@@ -27,6 +27,8 @@ param(
   # (-(w-屏宽)/2, -(h-屏高)/2)，使渲染区正好落在 (0,0)。
   [switch]$AlignScaling,
   [switch]$DryRun,
+  # 最小化找出的主窗口（SW_MINIMIZE = 6），用于关联启动自启后收到任务栏
+  [switch]$Minimize,
   # 把主窗口的客户区改成指定尺寸（用于把游戏窗口吸到整数倍数，如 1886→1920）
   [int]$ResizeW = 0,
   [int]$ResizeH = 0
@@ -268,6 +270,10 @@ if ($Center) {
 
 if ($Hide) {
   $result.hidden = [WinProbe]::ShowWindow($hwnd, 0)
+}
+
+if ($Minimize) {
+  $result.minimized = [WinProbe]::ShowWindow($hwnd, 6)
 }
 
 Out-Json $result

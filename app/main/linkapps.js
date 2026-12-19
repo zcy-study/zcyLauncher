@@ -14,6 +14,7 @@ const APPS = [
     desc: '番剧采集与弹幕播放器，支持 kazumi:// 深链',
     icon: 'app-icons/kazumi.png',
     pkg: 'com.flutter.kazumi',
+    proc: 'kazumi',              // 进程名（自启动后最小化窗口用）
     appId: 'kazumi'            // AUMID = <PackageFamilyName>!<appId>
   }
 ];

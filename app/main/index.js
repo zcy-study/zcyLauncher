@@ -396,13 +396,47 @@ async function launchLinkedApp(id) {
   return r;
 }
 
+const WINPROBE_PS1 = path.join(__dirname, 'winprobe.ps1');
+
+/** 让某个进程的主窗口最小化（winprobe -Minimize → ShowWindow(SW_MINIMIZE)） */
+function minimizeAppWindow(procName) {
+  return new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', WINPROBE_PS1, '-ExeName', procName, '-Minimize'], {
+      windowsHide: true,
+      timeout: 9000
+    }, (err, stdout) => {
+      try {
+        const line = String(stdout || '').trim().split(/\r?\n/).pop();
+        const j = JSON.parse(line);
+        resolve(!!(j && j.ok));
+      } catch (_) { resolve(false); }
+    });
+  });
+}
+
+/** 自启动的应用窗口出现后把它最小化（先等窗口缓冲一下，再轮询几次） */
+async function minimizeLinkedAppWhenReady(id) {
+  const app = linkApps.APPS.find((a) => a.id === id);
+  const cfg = linkAppCfg(id);
+  const proc = (cfg.path ? path.basename(cfg.path) : ((app && app.proc) || 'kazumi')).replace(/\.exe$/i, '');
+  if (!proc) return;
+  for (let i = 0; i < 9; i += 1) {
+    await new Promise((r) => setTimeout(r, i === 0 ? 900 : 500));
+    const ok = await minimizeAppWindow(proc);
+    if (ok) { logLine('linkapp minimized id=' + id + ' proc=' + proc); return; }
+  }
+}
+
 /** 启动器就绪后：勾了「启动 zcyGal 启动器后自启动此应用」且总开关开着 → 后台自启 */
 function autoStartLinkApps() {
   if (store.settings.linkLaunchEnabled !== true) return;
   const all = (store.settings && store.settings.linkApps) || {};
   for (const id of Object.keys(all)) {
     if (all[id] && all[id].autoStart) {
-      launchLinkedApp(id).catch(() => {});
+      launchLinkedApp(id).then((r) => {
+        // 自启动的应用别弹到屏幕上：窗口一出来就最小化到任务栏
+        if (r && r.ok) minimizeLinkedAppWhenReady(id).catch(() => {});
+      }).catch(() => {});
     }
   }
 }
