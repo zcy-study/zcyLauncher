@@ -235,6 +235,21 @@
           </button>
           <span class="adv-detail-title">关联启动</span>
         </div>
+
+        <div class="adv-warn is-info">
+          <span class="adv-warn-icon">i</span>
+          <div class="adv-warn-text">
+            <p>作者自用的功能：方便快速启动应用（例如签到领 WorkBuddy 积分），看番时自动启动时钟、后台自动下载番剧等。</p>
+          </div>
+        </div>
+
+        <div class="adv-warn is-info">
+          <span class="adv-warn-icon">!</span>
+          <div class="adv-warn-text">
+            <p>启动器不提供应用下载功能：关联启动前请先到 GitHub 上找到对应仓库自行下载安装（如 <a class="adv-warn-link" data-ext-url="https://github.com/Predidit/Kazumi">Kazumi</a>）。</p>
+          </div>
+        </div>
+
         <div class="panel">
           <div class="panel-head"><h3>总开关</h3></div>
           <div class="link-enable">
@@ -248,28 +263,7 @@
           <div class="link-list" id="linkAppList"></div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head"><h3>Kazumi 配置</h3><span class="panel-sub">启动路径与自动启动</span></div>
-          <div class="field">
-            <div class="field-label">启动路径</div>
-            <div class="field-control">
-              <div class="shot-row">
-                <input class="input up-path" id="linkPathInput" readonly placeholder="自动（系统安装的 Kazumi）" />
-                <button class="btn btn-sm" id="btnPickLinkPath" type="button">选择</button>
-                <button class="btn btn-sm" id="btnResetLinkPath" type="button">自动</button>
-              </div>
-              <p class="field-hint" id="linkPathHint">留空 = 唤起系统安装的 Kazumi（MSIX / Microsoft Store）；用便携版或绿色版就点「选择」指定它的 exe。</p>
-            </div>
-          </div>
-          <div class="link-enable">
-            <label class="switch"><input type="checkbox" id="linkWithClock" /><span>启动时自动启动时钟</span></label>
-            <p class="field-hint">每次唤起 Kazumi 时顺带打开启动器内置的桌面时钟（手动点图标、自启动都算）。</p>
-            <label class="switch"><input type="checkbox" id="linkAutoStart" /><span>启动 zcyGal 启动器后自启动此应用（方便后台自动下载番剧）</span></label>
-            <p class="field-hint">打开启动器后在后台自动唤起 Kazumi，不用点图标；适合让它常驻后台自动下载番剧。</p>
-            <label class="switch is-disabled" id="linkAutoMinLabel"><input type="checkbox" id="linkAutoMinimize" disabled /><span>自启动后自动最小化</span></label>
-            <p class="field-hint">仅在开启上面的「自启动」时可选：应用窗口一出来就最小化到任务栏，不挡屏幕。</p>
-          </div>
-        </div>
+        <div id="linkCfgPanels"></div>
       </section>
       <section class="view hidden" id="view-upscale">
         <div class="adv-detail-head">

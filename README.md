@@ -78,7 +78,7 @@ CLAUDE.md     指向 AGENTS.md 的入口
 - 托盘：关闭窗口收进托盘；可选「启动游戏后自动隐藏」「结束后自动唤回」
 - **关联启动**（高级）：左下角 GitHub 图标上方出现已接入应用的快捷图标，点击即启动；
   支持自定义启动路径、启动时联动桌面时钟、随启动器自启动（并在窗口出现后自动最小化）。
-  目前接入 Kazumi（MSIX 包按 AUMID 自动识别，升级版本目录变化也不受影响）
+  目前接入 Kazumi 与 WorkBuddy（Kazumi 走 MSIX AUMID 自动识别；WorkBuddy 自动探测本机安装的 WorkBuddy.exe）
 - 侧边栏底部直达项目 GitHub 仓库（用系统浏览器打开）
 
 ## 说明

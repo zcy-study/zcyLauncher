@@ -318,6 +318,7 @@ function bindEvents() {
     switchView(btn.dataset.view);
   }));
   bindSidebarLinkApps();
+  bindLinkLaunchView();
   const brandLogo = $('#brandLogo');
   if (brandLogo) {
     brandLogo.addEventListener('click', openAboutPanel);
@@ -594,6 +595,7 @@ function renderSidebar() {
 }
 
 /* ---------------- 关联启动（侧栏快捷图标 / 子页） ---------------- */
+let linkAppsMetaCache = [];   // 最近一次拉到的应用元信息（配置面板的 选择/自动 校验用）
 async function refreshSidebarLinkApps() {
   const wrap = $('#linkApps');
   if (!wrap) return;
@@ -630,92 +632,111 @@ async function saveLinkAppCfg(id, patch) {
   try { syncLinkLaunchPage(); } catch (_) { /* ignore */ }
 }
 
+function linkCfgPanelHtml(app) {
+  const cfg = linkAppCfg(app.id);
+  const on = !!cfg.autoStart;
+  const minChecked = cfg.autoMinimize !== false;
+  const nameAttr = esc(app.name || app.id);
+  return `
+    <div class="panel link-cfg" data-link-cfg="${esc(app.id)}">
+      <div class="panel-head"><h3>${esc(app.name)} 配置</h3><span class="panel-sub">启动路径与自动启动</span></div>
+      <div class="field">
+        <div class="field-label">启动路径</div>
+        <div class="field-control">
+          <div class="shot-row">
+            <input class="input up-path" readonly placeholder="${esc(app.pathPlaceholder || '自动')}" value="${esc(cfg.path || '')}" />
+            <button class="btn btn-sm" type="button" data-link-act="pick" data-link-id="${esc(app.id)}">选择</button>
+            <button class="btn btn-sm" type="button" data-link-act="auto" data-link-id="${esc(app.id)}">自动</button>
+          </div>
+          <p class="field-hint">${cfg.path
+            ? esc('当前使用自定义路径：' + cfg.path + '（找不到该文件时会报错，点「自动」切回自动识别）')
+            : esc(app.autoHint || '')}</p>
+        </div>
+      </div>
+      <div class="link-enable">
+        <label class="switch"><input type="checkbox" data-link-field="withClock" data-link-id="${esc(app.id)}" data-link-name="${nameAttr}"${cfg.withClock ? ' checked' : ''} /><span>启动时自动启动时钟</span></label>
+        <p class="field-hint">每次唤起 ${esc(app.name)} 时顺带打开启动器内置的桌面时钟（手动点图标、自启动都算）。</p>
+        <label class="switch"><input type="checkbox" data-link-field="autoStart" data-link-id="${esc(app.id)}" data-link-name="${nameAttr}"${on ? ' checked' : ''} /><span>启动 zcyGal 启动器后自启动此应用</span></label>
+        <p class="field-hint">打开启动器后在后台自动唤起 ${esc(app.name)}，不用点图标（适合后台自动下载番剧、签到领积分等）。</p>
+        <label class="switch${on ? '' : ' is-disabled'}"><input type="checkbox" data-link-field="autoMinimize" data-link-id="${esc(app.id)}" data-link-name="${nameAttr}"${minChecked ? ' checked' : ''}${on ? '' : ' disabled'} /><span>自启动后自动最小化</span></label>
+        <p class="field-hint">仅在上面开启「自启动」时可选：应用窗口一出来就最小化到任务栏，不挡屏幕。</p>
+      </div>
+    </div>`;
+}
+
 async function syncLinkLaunchPage() {
   const cb = $('#linkLaunchEnabled');
   if (!cb) return;
   cb.checked = !!(state.settings && state.settings.linkLaunchEnabled === true);
 
-  // Kazumi 配置：路径 + 两个开关
-  const cfg = linkAppCfg('kazumi');
-  const pathInput = $('#linkPathInput');
-  if (pathInput) pathInput.value = cfg.path || '';
-  const hint = $('#linkPathHint');
-  if (hint) {
-    hint.textContent = cfg.path
-      ? '当前使用自定义路径：' + cfg.path + '（找不到该文件时会报错，点「自动」切回系统安装版）'
-      : '留空 = 唤起系统安装的 Kazumi（MSIX / Microsoft Store）；用便携版或绿色版就点「选择」指定它的 exe。';
-  }
-  const wc = $('#linkWithClock');
-  if (wc) wc.checked = !!cfg.withClock;
-  const as = $('#linkAutoStart');
-  if (as) as.checked = !!cfg.autoStart;
-  const am = $('#linkAutoMinimize');
-  if (am) {
-    am.checked = cfg.autoMinimize !== false;
-    am.disabled = !cfg.autoStart;             // 开了自启动才能选「自启动后自动最小化」
-  }
-  const amLabel = $('#linkAutoMinLabel');
-  if (amLabel) amLabel.classList.toggle('is-disabled', !cfg.autoStart);
-
-  if (!syncLinkLaunchPage.boundConfig) {
-    syncLinkLaunchPage.boundConfig = true;
-    const pick = $('#btnPickLinkPath');
-    if (pick) pick.addEventListener('click', async () => {
-      const res = await window.api.pickLinkAppPath();
-      if (res && res.ok) {
-        await saveLinkAppCfg('kazumi', { path: res.path });
-        toast('已设置 Kazumi 启动路径', 'ok');
-        syncLinkLaunchPage();
-      }
-    });
-    const reset = $('#btnResetLinkPath');
-    if (reset) reset.addEventListener('click', async () => {
-      await saveLinkAppCfg('kazumi', { path: '' });
-      toast('已改回自动（系统安装的 Kazumi）');
-      syncLinkLaunchPage();
-    });
-    if (wc) wc.addEventListener('change', async (e) => {
-      await saveLinkAppCfg('kazumi', { withClock: e.target.checked });
-      toast(e.target.checked ? '启动 Kazumi 时将同时打开时钟' : '已关闭时钟联动', 'ok');
-    });
-    if (as) as.addEventListener('change', async (e) => {
-      await saveLinkAppCfg('kazumi', { autoStart: e.target.checked });
-      toast(e.target.checked ? '下次打开启动器会自动启动 Kazumi' : '已关闭随启动器自启动', 'ok');
-    });
-    if (am) am.addEventListener('change', async (e) => {
-      await saveLinkAppCfg('kazumi', { autoMinimize: e.target.checked });
-      toast(e.target.checked ? '自启动后会最小化到任务栏' : '自启动后保留窗口显示', 'ok');
-    });
-  }
-  if (!cb.dataset.bound) {
-    cb.dataset.bound = '1';
-    cb.addEventListener('change', async (e) => {
-      await window.api.saveSettings({ linkLaunchEnabled: e.target.checked });
-      toast(e.target.checked ? '关联启动已开启' : '关联启动已关闭', 'ok');
-      refreshSidebarLinkApps();
-    });
-  }
-  const wrap = $('#linkAppList');
-  if (!wrap) return;
   let apps = [];
   try { apps = await window.api.linkAppsList(); } catch (_) { apps = []; }
-  wrap.innerHTML = ((apps || []).map((a) => `
-    <div class="link-row">
-      <span class="link-row-icon"><img src="${esc(a.icon)}" alt="" draggable="false" /></span>
-      <span class="link-row-body">
-        <span class="link-row-name">${esc(a.name)}</span>
-        <span class="link-row-desc">${esc(a.desc || '')}</span>
-      </span>
-      <span class="link-row-chip ${a.installed ? 'is-ok' : 'is-miss'}">${a.installed ? '已安装' : '未安装'}</span>
-      ${a.installed ? `<button class="btn btn-sm" type="button" data-link-app="${esc(a.id)}" data-link-name="${esc(a.name)}">启动</button>` : ''}
-    </div>`).join('')) || '<div class="link-empty">没有已接入的应用</div>';
-  if (!wrap.dataset.bound) {
-    wrap.dataset.bound = '1';
-    wrap.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-link-app]');
-      if (b) launchLinkApp(b.dataset.linkApp, b.dataset.linkName || '');
-    });
+  apps = apps || [];
+  linkAppsMetaCache = apps;
+
+  const wrap = $('#linkAppList');
+  if (wrap) {
+    wrap.innerHTML = apps.map((a) => `
+      <div class="link-row">
+        <span class="link-row-icon"><img src="${esc(a.icon)}" alt="" draggable="false" /></span>
+        <span class="link-row-body">
+          <span class="link-row-name">${esc(a.name)}</span>
+          <span class="link-row-desc">${esc(a.desc || '')}</span>
+        </span>
+        <span class="link-row-chip ${a.installed ? 'is-ok' : 'is-miss'}">${a.installed ? '已安装' : '未安装'}</span>
+        ${a.installed ? `<button class="btn btn-sm" type="button" data-link-app="${esc(a.id)}" data-link-name="${esc(a.name)}">启动</button>` : ''}
+      </div>`).join('') || '<div class="link-empty">没有已接入的应用</div>';
   }
+
+  const cfgWrap = $('#linkCfgPanels');
+  if (cfgWrap) cfgWrap.innerHTML = apps.map(linkCfgPanelHtml).join('');
+}
+
+/* 关联启动子页：事件委托（只绑一次，列表/配置都是动态重绘的） */
+function bindLinkLaunchView() {
+  const root = $('#view-linklaunch');
+  if (!root || root.dataset.bound) return;
+  root.dataset.bound = '1';
+
+  root.addEventListener('change', async (e) => {
+    const en = e.target.closest('#linkLaunchEnabled');
+    if (en) {
+      await window.api.saveSettings({ linkLaunchEnabled: en.checked });
+      toast(en.checked ? '关联启动已开启' : '关联启动已关闭', 'ok');
+      refreshSidebarLinkApps();
+      return;
+    }
+    const f = e.target.closest('[data-link-field]');
+    if (!f) return;
+    const id = f.dataset.linkId;
+    const field = f.dataset.linkField;
+    const name = f.dataset.linkName || id;
+    await saveLinkAppCfg(id, { [field]: f.checked });
+    if (field === 'withClock') toast(f.checked ? '启动 ' + name + ' 时将同时打开时钟' : '已关闭时钟联动', 'ok');
+    else if (field === 'autoStart') toast(f.checked ? '下次打开启动器会自动启动 ' + name : '已关闭随启动器自启动', 'ok');
+    else if (field === 'autoMinimize') toast(f.checked ? '自启动后会最小化到任务栏' : '自启动后保留窗口显示', 'ok');
+  });
+
+  root.addEventListener('click', async (e) => {
+    const ext = e.target.closest('[data-ext-url]');
+    if (ext) { e.preventDefault(); window.api.openExternal(ext.dataset.extUrl); return; }
+
+    const launchBtn = e.target.closest('[data-link-app]');
+    if (launchBtn) { launchLinkApp(launchBtn.dataset.linkApp, launchBtn.dataset.linkName || ''); return; }
+
+    const act = e.target.closest('[data-link-act]');
+    if (!act) return;
+    const id = act.dataset.linkId;
+    const app = (linkAppsMetaCache || []).find((a) => a.id === id);
+    const name = app ? app.name : id;
+    if (act.dataset.linkAct === 'pick') {
+      const res = await window.api.pickLinkAppPath();
+      if (res && res.ok) { await saveLinkAppCfg(id, { path: res.path }); toast('已设置 ' + name + ' 启动路径', 'ok'); }
+    } else if (act.dataset.linkAct === 'auto') {
+      await saveLinkAppCfg(id, { path: '' });
+      toast('已改回自动识别 ' + name);
+    }
+  });
 }
 
 function bindSidebarLinkApps() {

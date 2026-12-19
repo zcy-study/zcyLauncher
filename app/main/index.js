@@ -375,7 +375,8 @@ async function linkAppsListForClient() {
       pathExists: customOk,
       installed: a.installed || customOk,
       withClock: cfg.withClock,
-      autoStart: cfg.autoStart
+      autoStart: cfg.autoStart,
+      autoMinimize: cfg.autoMinimize
     });
   });
 }
@@ -418,12 +419,20 @@ function minimizeAppWindow(procName) {
 async function minimizeLinkedAppWhenReady(id) {
   const app = linkApps.APPS.find((a) => a.id === id);
   const cfg = linkAppCfg(id);
-  const proc = (cfg.path ? path.basename(cfg.path) : ((app && app.proc) || 'kazumi')).replace(/\.exe$/i, '');
-  if (!proc) return;
+  const cands = [];
+  const push = (p) => {
+    const n = String(p || '').replace(/\.exe$/i, '').trim();
+    if (n && !cands.includes(n)) cands.push(n);
+  };
+  if (cfg.path) push(path.basename(cfg.path));
+  if (app && app.proc) push(app.proc);
+  if (!cands.length) return;
   for (let i = 0; i < 9; i += 1) {
     await new Promise((r) => setTimeout(r, i === 0 ? 900 : 500));
-    const ok = await minimizeAppWindow(proc);
-    if (ok) { logLine('linkapp minimized id=' + id + ' proc=' + proc); return; }
+    for (const proc of cands) {
+      const ok = await minimizeAppWindow(proc);
+      if (ok) { logLine('linkapp minimized id=' + id + ' proc=' + proc); return; }
+    }
   }
 }
 

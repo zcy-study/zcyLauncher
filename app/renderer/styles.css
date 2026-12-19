@@ -3835,3 +3835,12 @@ body.privacy .hero-cover:hover img { filter: none; }
 .link-enable { display: flex; flex-direction: column; gap: 10px; }
 .link-enable .switch { padding-top: 0; }
 .link-enable .field-hint { margin: 0; }
+
+/* 关联启动页提示里的外链（如 Kazumi 的 GitHub 仓库） */
+.adv-warn-link {
+  color: var(--accent-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.adv-warn-link:hover { color: #f0d6a0; }
