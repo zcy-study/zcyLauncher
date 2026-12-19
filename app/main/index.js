@@ -362,7 +362,7 @@ function filterAlive(pids) {
 function linkAppCfg(id) {
   const all = (store.settings && store.settings.linkApps) || {};
   const c = all[id] || {};
-  return { path: String(c.path || '').trim(), withClock: c.withClock === true, autoStart: c.autoStart === true };
+  return { path: String(c.path || '').trim(), withClock: c.withClock === true, autoStart: c.autoStart === true, autoMinimize: c.autoMinimize !== false };
 }
 
 async function linkAppsListForClient() {
@@ -434,8 +434,8 @@ function autoStartLinkApps() {
   for (const id of Object.keys(all)) {
     if (all[id] && all[id].autoStart) {
       launchLinkedApp(id).then((r) => {
-        // 自启动的应用别弹到屏幕上：窗口一出来就最小化到任务栏
-        if (r && r.ok) minimizeLinkedAppWhenReady(id).catch(() => {});
+        // 只有勾了「自启动后自动最小化」才收窗口；否则让它正常显示
+        if (r && r.ok && linkAppCfg(id).autoMinimize) minimizeLinkedAppWhenReady(id).catch(() => {});
       }).catch(() => {});
     }
   }

@@ -617,7 +617,7 @@ async function launchLinkApp(id, name) {
 
 function linkAppCfg(id) {
   const all = (state.settings && state.settings.linkApps) || {};
-  return Object.assign({ path: '', autoStart: false, withClock: false }, all[id] || {});
+  return Object.assign({ path: '', autoStart: false, autoMinimize: true, withClock: false }, all[id] || {});
 }
 
 async function saveLinkAppCfg(id, patch) {
@@ -627,6 +627,7 @@ async function saveLinkAppCfg(id, patch) {
   await window.api.saveSettings({ linkApps: all });
   if (state.settings) state.settings.linkApps = all;
   refreshSidebarLinkApps();
+  try { syncLinkLaunchPage(); } catch (_) { /* ignore */ }
 }
 
 async function syncLinkLaunchPage() {
@@ -648,6 +649,13 @@ async function syncLinkLaunchPage() {
   if (wc) wc.checked = !!cfg.withClock;
   const as = $('#linkAutoStart');
   if (as) as.checked = !!cfg.autoStart;
+  const am = $('#linkAutoMinimize');
+  if (am) {
+    am.checked = cfg.autoMinimize !== false;
+    am.disabled = !cfg.autoStart;             // 开了自启动才能选「自启动后自动最小化」
+  }
+  const amLabel = $('#linkAutoMinLabel');
+  if (amLabel) amLabel.classList.toggle('is-disabled', !cfg.autoStart);
 
   if (!syncLinkLaunchPage.boundConfig) {
     syncLinkLaunchPage.boundConfig = true;
@@ -673,6 +681,10 @@ async function syncLinkLaunchPage() {
     if (as) as.addEventListener('change', async (e) => {
       await saveLinkAppCfg('kazumi', { autoStart: e.target.checked });
       toast(e.target.checked ? '下次打开启动器会自动启动 Kazumi' : '已关闭随启动器自启动', 'ok');
+    });
+    if (am) am.addEventListener('change', async (e) => {
+      await saveLinkAppCfg('kazumi', { autoMinimize: e.target.checked });
+      toast(e.target.checked ? '自启动后会最小化到任务栏' : '自启动后保留窗口显示', 'ok');
     });
   }
   if (!cb.dataset.bound) {
