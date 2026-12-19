@@ -317,6 +317,7 @@ function bindEvents() {
     if (btn.dataset.view === 'shots') shotsGameId = null;
     switchView(btn.dataset.view);
   }));
+  bindSidebarLinkApps();
   const brandLogo = $('#brandLogo');
   if (brandLogo) {
     brandLogo.addEventListener('click', openAboutPanel);
@@ -534,6 +535,8 @@ function renderAll() {
   renderBrandVersion();
   applyLayout();
   renderNowbar();
+  refreshSidebarLinkApps();
+  if (view === 'linklaunch') syncLinkLaunchPage();
 }
 
 function currentLayout() {
@@ -590,6 +593,75 @@ function renderSidebar() {
   el.footHours.innerHTML = `${Math.round(total / 3600)}<span>h</span>`;
 }
 
+/* ---------------- 关联启动（侧栏快捷图标 / 子页） ---------------- */
+async function refreshSidebarLinkApps() {
+  const wrap = $('#linkApps');
+  if (!wrap) return;
+  const on = !!(state.settings && state.settings.linkLaunchEnabled === true);
+  wrap.classList.toggle('hidden', !on);
+  if (!on) { wrap.innerHTML = ''; return; }
+  let apps = [];
+  try { apps = await window.api.linkAppsList(); } catch (_) { apps = []; }
+  wrap.innerHTML = (apps || []).map((a) => `
+    <button class="link-app${a.installed ? '' : ' is-missing'}" type="button" data-link-app="${esc(a.id)}"
+            title="${esc(a.installed ? '打开 ' + a.name : a.name + '（未安装）')}" aria-label="打开 ${esc(a.name)}">
+      <img src="${esc(a.icon)}" alt="${esc(a.name)}" draggable="false" />
+    </button>`).join('');
+}
+
+async function launchLinkApp(id, name) {
+  const res = await window.api.launchLinkApp(id);
+  if (res && res.ok) toast((name || '应用') + ' 已唤起', 'ok');
+  else toast((res && res.error) || '启动失败', 'error');
+}
+
+async function syncLinkLaunchPage() {
+  const cb = $('#linkLaunchEnabled');
+  if (!cb) return;
+  cb.checked = !!(state.settings && state.settings.linkLaunchEnabled === true);
+  if (!cb.dataset.bound) {
+    cb.dataset.bound = '1';
+    cb.addEventListener('change', async (e) => {
+      await window.api.saveSettings({ linkLaunchEnabled: e.target.checked });
+      toast(e.target.checked ? '关联启动已开启' : '关联启动已关闭', 'ok');
+      refreshSidebarLinkApps();
+    });
+  }
+  const wrap = $('#linkAppList');
+  if (!wrap) return;
+  let apps = [];
+  try { apps = await window.api.linkAppsList(); } catch (_) { apps = []; }
+  wrap.innerHTML = ((apps || []).map((a) => `
+    <div class="link-row">
+      <span class="link-row-icon"><img src="${esc(a.icon)}" alt="" draggable="false" /></span>
+      <span class="link-row-body">
+        <span class="link-row-name">${esc(a.name)}</span>
+        <span class="link-row-desc">${esc(a.desc || '')}</span>
+      </span>
+      <span class="link-row-chip ${a.installed ? 'is-ok' : 'is-miss'}">${a.installed ? '已安装' : '未安装'}</span>
+      ${a.installed ? `<button class="btn btn-sm" type="button" data-link-app="${esc(a.id)}" data-link-name="${esc(a.name)}">启动</button>` : ''}
+    </div>`).join('')) || '<div class="link-empty">没有已接入的应用</div>';
+  if (!wrap.dataset.bound) {
+    wrap.dataset.bound = '1';
+    wrap.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-link-app]');
+      if (b) launchLinkApp(b.dataset.linkApp, b.dataset.linkName || '');
+    });
+  }
+}
+
+function bindSidebarLinkApps() {
+  const wrap = $('#linkApps');
+  if (!wrap || wrap.dataset.bound) return;
+  wrap.dataset.bound = '1';
+  wrap.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-link-app]');
+    if (!b) return;
+    const name = (b.getAttribute('title') || '').replace(/^打开\s*/, '').replace(/（未安装）$/, '');
+    launchLinkApp(b.dataset.linkApp, name);
+  });
+}
+
 function openAboutPanel() {
   switchView('settings');
   const panel = $('#panelAbout');
@@ -619,6 +691,7 @@ function switchView(next) {
 
   view = next;
   if (next === 'upscale') { bindUpscaleForm(); syncUpscaleForm(); }
+  if (next === 'linklaunch') syncLinkLaunchPage();
   if (next === 'advanced') syncAdvancedStatus();
   const navOfView = { upscale: 'advanced', linklaunch: 'advanced' };            // 子页 → 所属一级菜单
   const navKey = navOfView[next] || next;

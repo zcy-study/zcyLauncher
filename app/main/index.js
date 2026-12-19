@@ -33,6 +33,7 @@ const CLOCK_DIR = path.join(ROOT_DIR, 'clock');
 
 const { Store } = require('./store');
 const { createSizeService } = require('./sizes');
+const linkApps = require('./linkapps');
 const { Tracker } = require('./tracker');
 const metadata = require('./metadata');
 const { buildIco, buildAvatar } = require('./icon');
@@ -1095,6 +1096,10 @@ handle('app:changelog', () => readChangelog());
 
 
 
+handle('linkapps:list', () => linkApps.list());
+
+handle('linkapps:launch', (id) => linkApps.launch(id));
+
 handle('upscale:info', () => {
   try {
     return upscale.diagnose({ magpiePath: store.settings.upscaleMagpiePath || '' });
@@ -1281,7 +1286,7 @@ function runScreenshotMode() {
 // 注意：命令行工具的调用必须把 app 目录放在最前面，
 // 例如 runtime\zcyGal.exe <仓库>\app --cropimg in.png out.png 0,0,100,100 1
 // 否则 Electron 会把第一个非开关参数当成应用入口（把 png 当模块加载 → ERR_UNKNOWN_FILE_EXTENSION）。
-const CLI_FLAGS = ['--mkshortcut', '--readshortcut', '--mkicon', '--mkavatar', '--cropimg', '--testclock', '--shot', '--upscale-diag', '--upscale-test', '--notice-test'];
+const CLI_FLAGS = ['--mkshortcut', '--readshortcut', '--mkicon', '--mkavatar', '--cropimg', '--testclock', '--shot', '--upscale-diag', '--upscale-test', '--notice-test', '--test-linkapps'];
 const isCli = CLI_FLAGS.some((flag) => process.argv.includes(flag));
 
 if (isCli) {
@@ -1434,6 +1439,21 @@ function handleCli() {
       try { require('child_process').execFileSync('taskkill', ['/T', '/F', '/PID', String(res.pid)], { windowsHide: true, timeout: 8000 }); } catch (_) { /* ignore */ }
       app.isQuitting = true;
       app.quit();
+    })();
+    return true;
+  }
+
+  const lIdx = process.argv.indexOf('--test-linkapps');
+  if (lIdx >= 0) {
+    const want = process.argv[lIdx + 1] || '';
+    (async () => {
+      const list = await linkApps.list(true);
+      console.log('[linkapps] list=' + JSON.stringify(list));
+      if (want) {
+        const r = await linkApps.launch(want);
+        console.log('[linkapps] launch=' + JSON.stringify(r));
+      }
+      setTimeout(() => { app.isQuitting = true; app.quit(); }, 1200);
     })();
     return true;
   }

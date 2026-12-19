@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS = {
   autoFetchCover: true,
   // 超分（Magpie）：
   upscaleEnabled: false,       // 总开关（默认关，装好 Magpie 后会自动打开）
+  linkLaunchEnabled: false,    // 关联启动总开关（默认关，开启后侧栏出现快捷图标）
   upscaleMagpiePath: '',       // Magpie.exe 路径，空=自动找
   upscaleAutoStop: true,       // 没有活跃会话时停掉 Magpie
   upscaleDefault: 'auto',      // 新游戏默认档位：auto | off | zcy-2x-cunny ...
