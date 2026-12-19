@@ -608,7 +608,7 @@ async function refreshSidebarLinkApps() {
     <button class="link-app${a.installed ? '' : ' is-missing'}" type="button" data-link-app="${esc(a.id)}"
             title="${esc(a.installed ? '打开 ' + a.name : a.name + '（未安装）')}" aria-label="打开 ${esc(a.name)}">
       <img src="${esc(a.icon)}" alt="${esc(a.name)}" draggable="false" />
-    </button>`).join('');
+    </button>`).join('') + '<span class="link-apps-cap">快速启动</span>';
 }
 
 async function launchLinkApp(id, name) {
@@ -640,18 +640,20 @@ function linkCfgPanelHtml(app) {
   return `
     <div class="panel link-cfg" data-link-cfg="${esc(app.id)}">
       <div class="panel-head"><h3>${esc(app.name)} 配置</h3><span class="panel-sub">启动路径与自动启动</span></div>
-      <div class="field">
-        <div class="field-label">启动路径</div>
-        <div class="field-control">
-          <div class="shot-row">
-            <input class="input up-path" readonly placeholder="${esc(app.pathPlaceholder || '自动')}" value="${esc(cfg.path || '')}" />
-            <button class="btn btn-sm" type="button" data-link-act="pick" data-link-id="${esc(app.id)}">选择</button>
-            <button class="btn btn-sm" type="button" data-link-act="auto" data-link-id="${esc(app.id)}">自动</button>
-          </div>
-          <p class="field-hint">${cfg.path
-            ? esc('当前使用自定义路径：' + cfg.path + '（找不到该文件时会报错，点「自动」切回自动识别）')
-            : esc(app.autoHint || '')}</p>
+      <div class="link-path-box">
+        <div class="link-path-label">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.2a1.8 1.8 0 0 1 1.8-1.8h4l1.8 2h7.6a1.8 1.8 0 0 1 1.8 1.8v7.6a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8V7.2Z" /></svg>
+          <span>启动路径</span>
+          <span class="link-path-state${cfg.path ? ' is-custom' : ''}">${cfg.path ? '自定义' : '自动识别'}</span>
         </div>
+        <div class="shot-row">
+          <input class="input up-path link-path-input" readonly placeholder="${esc(app.pathPlaceholder || '自动')}" value="${esc(cfg.path || '')}" />
+          <button class="btn btn-sm link-path-btn" type="button" data-link-act="pick" data-link-id="${esc(app.id)}">选择</button>
+          <button class="btn btn-sm link-path-btn" type="button" data-link-act="auto" data-link-id="${esc(app.id)}">自动</button>
+        </div>
+        <p class="field-hint">${cfg.path
+          ? esc('当前使用自定义路径（找不到该文件时会报错，点「自动」切回自动识别）')
+          : esc(app.autoHint || '')}</p>
       </div>
       <div class="link-enable">
         <label class="switch"><input type="checkbox" data-link-field="withClock" data-link-id="${esc(app.id)}" data-link-name="${nameAttr}"${cfg.withClock ? ' checked' : ''} /><span>启动时自动启动时钟</span></label>
