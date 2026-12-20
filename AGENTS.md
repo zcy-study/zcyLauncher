@@ -525,12 +525,35 @@ curl -s https://api.vndb.org/kana/vn \
 - 封面取 `image.url`，下载时带 `Referer: https://vndb.org/`
 - 取不到（网络不通、VNDB 没收录）就退回「本地图片 / 不设封面」，**不要让导入卡住**
 
-### 4.2 封面要求
+### 4.2 封面要求（必读：别交出英文封面）
 
-- 格式：`jpg / jpeg / png / webp`
-- 卡片是 `object-fit: cover`（填满+裁切），**竖版 2:3 最合适**，横版长图上下会被切
-- 分辨率 600×900 以上够用
-- 不要用搜索引擎随手抓的图：容易失效，版权也不干净
+**导入脚本自己不下载封面**：`tools/import-games.js` 只会把 `coverFile` / `--cover` 指向的本地文件复制成
+`data/covers/<id>.<ext>` 并写 `cover`、`coverVersion`。没有封面就留空。因此 AI 代导入时，
+必须**先下载到本地临时文件，再用 `coverFile` 传进去**。来源按以下顺序：
+
+1. **VNDB `image.url`（首选，唯一默认来源）**
+   - 用 4.1 的命令拿 `image.url`；下载时带 `Referer: https://vndb.org/`：
+     `curl -sL -e "https://vndb.org/" -A "zcyGalLauncher/1.0 (local app)" -o cover.jpg "<image.url>"`
+   - 界面「按名称自动匹配」也是这里；库里多数封面与 VNDB `image.url` 字节一致
+2. **下载后必须用看图工具打开确认**（不能只凭 URL 交差）：
+   - ✅ 要的：日文原版 / 中文代理版封面（标题 logo 是日文或中文，画面完整、竖版）
+   - ❌ 不要的：**英文发行版封面**——出现 NekoNyan / Sekai Games / JAST USA / MangaGamer /
+     Shiravune / Spike Chunsoft 等英文发行商 logo，或整块标题换成英文大字的
+   - ❌ 不要的：横版宣传图、截图、logo 单独图
+   - 发现是英文封面 → 不要凑合用，走第 3 步换图，或留空让用户在界面里换
+3. **英文封面的换图办法**（VNDB 的 `vn.image` 只有一张默认图，被英文版占了时）：
+   - 查该 VN 的各发行版图片（`release.images`，常含日文原版 package 图）：
+     ```bash
+     curl -s https://api.vndb.org/kana/release \
+       -H "Content-Type: application/json" -H "User-Agent: zcyGalLauncher/1.0 (local app)" \
+       -d '{"filters":["vn","=",["id","=","v16044"]],"fields":"id,title,images{url,type}","results":10}'
+     ```
+     逐个下载候选并同样用看图工具确认标题是日文/中文、竖版、≥600×900
+   - 再不行：去官方站 / 日文店铺商品页找原版竖版封面；仍拿不到就**不设封面**（留空比英文封面好）
+4. 格式与尺寸：`jpg / jpeg / png / webp`；卡片是 `object-fit: cover`（填满+裁切），
+   **竖版 2:3 最合适**，横版会被切；分辨率 600×900 以上够用
+5. **禁用搜索引擎随手抓图**（容易失效、版权不干净），也不要用英文译名去搜图——
+   那正是拿到英文版封面 / Steam 横版 capsule 的主要来源
 
 ---
 
