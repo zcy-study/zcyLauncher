@@ -525,7 +525,7 @@ curl -s https://api.vndb.org/kana/vn \
 - 封面取 `image.url`，下载时带 `Referer: https://vndb.org/`
 - 取不到（网络不通、VNDB 没收录）就退回「本地图片 / 不设封面」，**不要让导入卡住**
 
-### 4.2 封面要求（必读：别交出英文封面）
+### 4.2 封面要求（必读：封面语言优先级 中文 > 日文 > 英文仅限英文名）
 
 **导入脚本自己不下载封面**：`tools/import-games.js` 只会把 `coverFile` / `--cover` 指向的本地文件复制成
 `data/covers/<id>.<ext>` 并写 `cover`、`coverVersion`。没有封面就留空。因此 AI 代导入时，
@@ -535,21 +535,27 @@ curl -s https://api.vndb.org/kana/vn \
    - 用 4.1 的命令拿 `image.url`；下载时带 `Referer: https://vndb.org/`：
      `curl -sL -e "https://vndb.org/" -A "zcyGalLauncher/1.0 (local app)" -o cover.jpg "<image.url>"`
    - 界面「按名称自动匹配」也是这里；库里多数封面与 VNDB `image.url` 字节一致
-2. **下载后必须用看图工具打开确认**（不能只凭 URL 交差）：
-   - ✅ 要的：日文原版 / 中文代理版封面（标题 logo 是日文或中文，画面完整、竖版）
-   - ❌ 不要的：**英文发行版封面**——出现 NekoNyan / Sekai Games / JAST USA / MangaGamer /
-     Shiravune / Spike Chunsoft 等英文发行商 logo，或整块标题换成英文大字的
-   - ❌ 不要的：横版宣传图、截图、logo 单独图
-   - 发现是英文封面 → 不要凑合用，走第 3 步换图，或留空让用户在界面里换
-3. **英文封面的换图办法**（VNDB 的 `vn.image` 只有一张默认图，被英文版占了时）：
-   - 查该 VN 的各发行版图片（`release.images`，常含日文原版 package 图）：
+2. **下载后必须用看图工具打开确认**（不能只凭 URL 交差）——封面语言按下面优先级选：
+   - 🥇 **中文版优先**：标题/logo 带简体或繁体中文的中文代理版封面最好用
+   - 🥈 **日文原版其次**：没有中文版封面时，用日文原版封面（标题 logo 是日文）
+   - 🥉 **英文封面只给英文名游戏**：仅当游戏名本身就是英文（如 `ATRI -My Dear Moments-`、
+     `DRACU-RIOT!`、`WHITE ALBUM2`）时，才优先用英文封面
+   - ❌ 游戏名是中文或日文（如「千恋万花」「サノバウィッチ」）→ **不许用英文封面**：
+     哪怕 VNDB 默认图就是它；出现 NekoNyan / Sekai Games / JAST USA / MangaGamer /
+     Shiravune / Spike Chunsoft 等英文发行商 logo 或标题换成英文大字的，一律判不合格
+   - ❌ 另外不要：横版宣传图、截图、logo 单独图
+   - 发现语言不符 → 不要凑合用，走第 3 步换图，或留空让用户在界面里换
+3. **默认图语言不合要求时的换图办法**（VNDB `vn.image` 只有一张默认图）：
+   - 先看该 VN 各发行版图片（`release.images` 常有中文代理版 / 日文原版 package 图）：
      ```bash
      curl -s https://api.vndb.org/kana/release \
        -H "Content-Type: application/json" -H "User-Agent: zcyGalLauncher/1.0 (local app)" \
        -d '{"filters":["vn","=",["id","=","v16044"]],"fields":"id,title,images{url,type}","results":10}'
      ```
-     逐个下载候选并同样用看图工具确认标题是日文/中文、竖版、≥600×900
-   - 再不行：去官方站 / 日文店铺商品页找原版竖版封面；仍拿不到就**不设封面**（留空比英文封面好）
+     按上面的优先级挑（中文 > 日文；仅英文名游戏才考虑英文），逐个下载并用看图工具确认，
+     要求竖版、≥600×900
+   - 再不行：去官方站 / 中文代理站 / 日文店铺商品页找对应版本的竖版封面；
+     仍拿不到就**不设封面**（留空，比语言不符的封面好）
 4. 格式与尺寸：`jpg / jpeg / png / webp`；卡片是 `object-fit: cover`（填满+裁切），
    **竖版 2:3 最合适**，横版会被切；分辨率 600×900 以上够用
 5. **禁用搜索引擎随手抓图**（容易失效、版权不干净），也不要用英文译名去搜图——
