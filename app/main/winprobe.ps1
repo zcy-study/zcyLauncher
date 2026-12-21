@@ -35,6 +35,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# 输出统一 UTF-8：窗口类名/标题可能是日文（如 Siglus 的 siglus_engine_main_window_ウィンドウ），
+# 默认管道编码会按 ANSI/GBK 输出，Node 按 UTF-8 读就成了 � 乱码，写进 Magpie 规则就匹配不上
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
 Add-Type @"
 using System;

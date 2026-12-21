@@ -614,10 +614,12 @@ function syncProfile(game, opts) {
     const wantEnum = factor.enum;
     const wantCustom = factor.enum === FACTOR_CUSTOM ? Number(factor.custom || 0) : 0;
     const hasCustom = Number(exist.customInitialWindowedScaleFactor || 0);
+    const wantClass = String(o.className || '').trim();
     const needFix = exist.autoScale !== 2 ||
       exist.initialWindowedScaleFactor !== wantEnum ||
       (wantEnum === FACTOR_CUSTOM && Math.abs(hasCustom - wantCustom) > 0.01) ||
-      (o.forceMode && exist.scalingMode !== modeIdx);
+      (o.forceMode && exist.scalingMode !== modeIdx) ||
+      (!!wantClass && exist.classNameRule !== wantClass);
 
     if (!needFix) return { ok: true, action: 'exists', configPath: cfgPath, className: exist.classNameRule };
     if (dry) return { ok: true, action: 'updated', dry: true, configPath: cfgPath };
@@ -626,6 +628,7 @@ function syncProfile(game, opts) {
     exist.initialWindowedScaleFactor = wantEnum;
     if (wantEnum === FACTOR_CUSTOM) exist.customInitialWindowedScaleFactor = wantCustom;
     if (o.forceMode) exist.scalingMode = modeIdx;
+    if (wantClass) exist.classNameRule = wantClass;   // 类名写错/乱码时顺手修正（否则窗口永远匹配不上）
     const backupFix = writeConfig(cfgPath, cfg);
     return {
       ok: true,
