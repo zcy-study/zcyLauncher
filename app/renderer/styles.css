@@ -3926,3 +3926,6 @@ body.privacy .hero-cover:hover img { filter: none; }
   margin-top: 1px;
   user-select: none;
 }
+
+/* 状态：暂时搁置（卡片副标题里的弱化标记） */
+.card-sub em.sub-shelved { color: #B4C4D9; }

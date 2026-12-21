@@ -319,7 +319,7 @@ class Store {
         game.launchCount = (game.launchCount || 0) + 1;
         game.lastPlayedAt = end;
         if (!game.firstPlayedAt) game.firstPlayedAt = s.startedAt;
-        if (game.status !== 'cleared' && (game.totalSeconds || 0) >= 1200) game.status = 'playing';
+        if (game.status !== 'cleared' && game.status !== 'shelved' && (game.totalSeconds || 0) >= 1200) game.status = 'playing';
       }
       recovered.push(s);
     }

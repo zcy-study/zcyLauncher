@@ -74,6 +74,9 @@ function hoursShort(sec) {
 function cardSub(g, running) {
   if (running) return '正在游玩';
   const time = hoursShort(g.totalSeconds);
+  if (g.status === 'shelved') {
+    return (g.totalSeconds && g.totalSeconds >= 30 ? time + ' · ' : '') + '<em class="sub-shelved">暂时搁置</em>';
+  }
   if (g.status !== 'cleared') return time;
   if (g.clearSave === 'external') return '<em>已通关</em>';
   return (g.totalSeconds && g.totalSeconds >= 30 ? time + ' · ' : '') + '<em>已通关</em>';
@@ -819,15 +822,16 @@ function coverBlock(g, cls) {
 
 const BRIEF_SECONDS = 20 * 60;
 
-const STATUS_LABEL = { unplayed: '未开始', playing: '进行中', cleared: '已通关' };
+const STATUS_LABEL = { unplayed: '未开始', playing: '进行中', cleared: '已通关', shelved: '暂时搁置' };
 const CLEAR_LABEL = { local: '本地通关', external: '存档不在本地' };
 
 /**
- * 库里的分类：已通关 > 手工未开始 > 时长不足 20 分钟 > 进行中
+ * 库里的分类：已通关 / 已搁置 > 手工未开始 > 时长不足 20 分钟 > 进行中
  * 未开始的判定：状态就是「未开始」，或者累计不足 20 分钟
  */
 function gameGroup(g) {
   if (g.status === 'cleared') return 'cleared';
+  if (g.status === 'shelved') return 'shelved';
   if (g.status === 'unplayed') return 'unstarted';
   if ((g.totalSeconds || 0) < BRIEF_SECONDS) return 'unstarted';
   return 'playing';
@@ -927,7 +931,7 @@ function renderLibrary() {
     </article>`;
   };
 
-  const groups = { playing: [], unstarted: [], cleared: [] };
+  const groups = { playing: [], unstarted: [], cleared: [], shelved: [] };
   for (const g of list) groups[gameGroup(g)].push(g);
 
   const block = (key, label) => {
@@ -939,25 +943,28 @@ function renderLibrary() {
   el.grid.innerHTML =
     block('playing', '进行中') +
     block('unstarted', '未开始 · 少于 20 分钟') +
-    block('cleared', '已通关');
+    block('cleared', '已通关') +
+    block('shelved', '已搁置');
 }
 
 /* ---------------- 沉浸布局 ---------------- */
 
 function stripGroups() {
   const byName = (a, b) => a.name.localeCompare(b.name, 'zh');
-  // 已通关放最上面，进行中放最下面；进行中内部按时间正序，最近玩的贴在最底部
+  // 已搁置、已通关放最上面，进行中放最下面；进行中内部按时间正序，最近玩的贴在最底部
+  const shelved = state.games.filter((g) => gameGroup(g) === 'shelved')
+    .sort((a, b) => (b.lastPlayedAt || 0) - (a.lastPlayedAt || 0));
   const cleared = state.games.filter((g) => gameGroup(g) === 'cleared')
     .sort((a, b) => (b.lastPlayedAt || 0) - (a.lastPlayedAt || 0));
   const unstarted = state.games.filter((g) => gameGroup(g) === 'unstarted').sort(byName);
   const playing = state.games.filter((g) => gameGroup(g) === 'playing')
     .sort((a, b) => (a.lastPlayedAt || 0) - (b.lastPlayedAt || 0));
-  return { cleared, unstarted, playing };
+  return { shelved, cleared, unstarted, playing };
 }
 
 function stripGames() {
-  const { cleared, unstarted, playing } = stripGroups();
-  return [...cleared, ...unstarted, ...playing];
+  const { shelved, cleared, unstarted, playing } = stripGroups();
+  return [...shelved, ...cleared, ...unstarted, ...playing];
 }
 
 function stripItem(g) {
@@ -971,13 +978,14 @@ function stripItem(g) {
 function renderStrip() {
   const prevActive = el.strip.querySelector('.strip-item.is-active');
   const prevId = prevActive ? prevActive.dataset.stripId : null;
-  const { cleared, unstarted, playing } = stripGroups();
+  const { shelved, cleared, unstarted, playing } = stripGroups();
 
   const block = (arr, label) => (arr.length
     ? `<div class="strip-sep"><span>${label}</span><i></i></div>` + arr.map(stripItem).join('')
     : '');
 
   el.strip.innerHTML =
+    block(shelved, '已搁置') +
     block(cleared, '已通关') +
     block(unstarted, '未开始') +
     block(playing, '进行中');
@@ -1592,7 +1600,9 @@ function renderDetail() {
           <div class="chips">${chips}</div>
           <div class="status-bar">
             <div class="seg">
-              ${['unplayed', 'playing', 'cleared'].map((k) => `
+              ${(g.status === 'cleared'
+                ? ['unplayed', 'playing', 'cleared']
+                : ['unplayed', 'playing', 'cleared', 'shelved']).map((k) => `
                 <button class="seg-btn ${(g.status || 'unplayed') === k ? 'is-on' : ''}" data-status="${k}">${STATUS_LABEL[k]}</button>`).join('')}
             </div>
             ${g.status === 'cleared' ? `
