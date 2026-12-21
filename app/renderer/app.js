@@ -75,7 +75,8 @@ function cardSub(g, running) {
   if (running) return '正在游玩';
   const time = hoursShort(g.totalSeconds);
   if (g.status === 'shelved') {
-    return (g.totalSeconds && g.totalSeconds >= 30 ? time + ' · ' : '') + '<em class="sub-shelved">暂时搁置</em>';
+    // 小封面副标题位置窄：只写「搁置」，避免被省略号截成“暂时搁…”
+    return (g.totalSeconds && g.totalSeconds >= 30 ? time + ' · ' : '') + '<em class="sub-shelved">搁置</em>';
   }
   if (g.status !== 'cleared') return time;
   if (g.clearSave === 'external') return '<em>已通关</em>';
@@ -1603,7 +1604,7 @@ function renderDetail() {
               ${(g.status === 'cleared'
                 ? ['unplayed', 'playing', 'cleared']
                 : ['unplayed', 'playing', 'cleared', 'shelved']).map((k) => `
-                <button class="seg-btn ${(g.status || 'unplayed') === k ? 'is-on' : ''}" data-status="${k}">${STATUS_LABEL[k]}</button>`).join('')}
+                <button class="seg-btn${k === 'shelved' ? ' seg-btn-split' : ''} ${(g.status || 'unplayed') === k ? 'is-on' : ''}" data-status="${k}">${STATUS_LABEL[k]}</button>`).join('')}
             </div>
             ${g.status === 'cleared' ? `
               <span class="seg-label">存档</span>

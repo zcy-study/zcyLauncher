@@ -3929,3 +3929,18 @@ body.privacy .hero-cover:hover img { filter: none; }
 
 /* 状态：暂时搁置（卡片副标题里的弱化标记） */
 .card-sub em.sub-shelved { color: #B4C4D9; }
+
+/* 状态分段：把「暂时搁置」和前三个状态稍微隔开（空隙 + 细竖线） */
+.seg-btn-split {
+  position: relative;
+  margin-left: 7px;
+}
+.seg-btn-split::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.18);
+}
