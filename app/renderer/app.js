@@ -1714,8 +1714,8 @@ function renderDetail() {
       const willDisable = !disabled && upOff;
       if (willEnable) {
         // 开关是开的，但 Magpie 配置还停在禁用——要等下次启动游戏时 syncProfile 写回
-        actualEl.textContent = '实际：待下次启动启用';
-        actualEl.title = 'Magpie 里这条配置目前是禁用状态；这里的开关已开启，下次启动游戏会自动写回并启用';
+        actualEl.textContent = '实际：待下次启动时自动生成配置';
+        actualEl.title = 'Magpie 里这条配置目前是禁用状态；这里的开关已开启，下次启动游戏时会自动写回并启用';
         actualEl.classList.remove('is-off');
         actualEl.classList.add('is-pending');
       } else if (willDisable) {
