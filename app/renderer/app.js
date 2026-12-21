@@ -1709,9 +1709,30 @@ function renderDetail() {
       const label = names[pr.modeName] || pr.modeName || '未知';
       const f = Number(pr.factorValue || 0);
       const factorText = f ? ' · ' + (Math.round(f * 100) / 100) + 'x' : '';
-      actualEl.textContent = (pr.autoScale === 0 ? '实际：已禁用' : '实际：' + label + factorText);
-      actualEl.title = '来自 Magpie 当前配置：' + (pr.modeName || '') + '，倍数 ' + (f || '?');
-      actualEl.classList.toggle('is-off', pr.autoScale === 0);
+      const disabled = pr.autoScale === 0;
+      const willEnable = disabled && !upEffectiveOff;
+      const willDisable = !disabled && upOff;
+      if (willEnable) {
+        // 开关是开的，但 Magpie 配置还停在禁用——要等下次启动游戏时 syncProfile 写回
+        actualEl.textContent = '实际：待下次启动启用';
+        actualEl.title = 'Magpie 里这条配置目前是禁用状态；这里的开关已开启，下次启动游戏会自动写回并启用';
+        actualEl.classList.remove('is-off');
+        actualEl.classList.add('is-pending');
+      } else if (willDisable) {
+        actualEl.textContent = '实际：' + label + factorText + '（下次启动禁用）';
+        actualEl.title = '开关已关；下次启动游戏时会禁用这条配置并停用 Magpie';
+        actualEl.classList.remove('is-off');
+        actualEl.classList.add('is-pending');
+      } else if (disabled) {
+        actualEl.textContent = '实际：已禁用';
+        actualEl.title = '来自 Magpie 当前配置：已禁用（autoScale=0）';
+        actualEl.classList.remove('is-pending');
+        actualEl.classList.add('is-off');
+      } else {
+        actualEl.textContent = '实际：' + label + factorText;
+        actualEl.title = '来自 Magpie 当前配置：' + (pr.modeName || '') + '，倍数 ' + (f || '?');
+        actualEl.classList.remove('is-off', 'is-pending');
+      }
     }).catch(() => { actualEl.textContent = ''; });
   }
 

@@ -3944,3 +3944,6 @@ body.privacy .hero-cover:hover img { filter: none; }
   width: 1px;
   background: rgba(255, 255, 255, 0.18);
 }
+
+/* 详情页「实际」小字：待生效状态（金色，区别于禁用/正常） */
+.du-actual.is-pending { color: #E7C87E; }
