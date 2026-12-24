@@ -1481,7 +1481,7 @@ function renderNowbar() {
     </div>
     <div class="now-main" data-now-id="${run.gameId}" data-act="open" style="cursor:pointer">
       <div class="now-title">${esc(name)}</div>
-      <div class="now-sub"><i class="dot"></i>${run.waiting ? '等待游戏窗口…' : '正在计时'}${more}</div>
+      <div class="now-sub" data-now-sub="${esc(run.gameId)}"><i class="dot"></i>${run.waiting ? '等待游戏窗口…' : '正在计时'}${more}</div>
     </div>
     <div class="now-time" data-now-id="${run.gameId}" data-timer="${run.gameId}">${fmtClock(run.seconds)}</div>
     <div class="now-actions">
@@ -1493,6 +1493,24 @@ function updateTimers() {
   $$('[data-timer]').forEach((node) => {
     const r = runtimeMap.get(node.dataset.timer);
     if (r) node.textContent = fmtClock(r.seconds);
+  });
+
+  // 等待窗口 → 已匹配进程：tracker 只在 started 时推一次 state，之后靠每秒 tick 更新；
+  // 所以“等待游戏窗口…”/“等待进程”这类文字要在这里跟着刷新，否则会一直停在等待态
+  $$('[data-now-sub]').forEach((node) => {
+    const r = runtimeMap.get(node.dataset.nowSub);
+    if (!r) return;
+    const mode = r.waiting ? 'wait' : 'run';
+    if (node.dataset.mode === mode) return;
+    node.dataset.mode = mode;
+    const more = (state.running && state.running.length > 1) ? ` · 另有 ${state.running.length - 1} 个在计时` : '';
+    node.innerHTML = `<i class="dot"></i>${r.waiting ? '等待游戏窗口…' : '正在计时'}${more}`;
+  });
+
+  $$('[data-play-note]').forEach((node) => {
+    const r = runtimeMap.get(node.dataset.playNote);
+    if (!r) return;
+    node.textContent = `本次已 ${fmtClock(r.seconds)}（${r.waiting ? '等待进程' : '计时中'}）`;
   });
 }
 
@@ -1616,7 +1634,7 @@ function renderDetail() {
           <div class="play-row">
             ${run
               ? `<button class="btn-play" data-act="stop">${ICON.stop} 停止计时</button>
-                 <span class="play-note">本次已 ${fmtClock(run.seconds)}（${run.waiting ? '等待进程' : '计时中'}）</span>`
+                 <span class="play-note" data-play-note="${esc(g.id)}">本次已 ${fmtClock(run.seconds)}（${run.waiting ? '等待进程' : '计时中'}）</span>`
               : `<button class="btn-play" data-act="launch">${ICON.play} ${playLabel}</button>
                  ${(g.totalSeconds || 0) > 0 ? '' : '<span class="play-note">还没开始玩，启动后会自动记录时长</span>'}`}
             ${upEffectiveOn ? `<span class="play-upnote"><i class="play-upnote-dot"></i>已开启超分辨率 · 请将游戏设为窗口模式，全屏下不生效</span>` : ''}
